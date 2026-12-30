@@ -474,6 +474,22 @@ export class Renderer3D {
         for (const [pk, pc] of Object.entries(v)) {
           this.textures.crateIcons[pk] = this._uploadTexture(pc, false);
         }
+      } else if (k === 'weaponIcons') {
+        this.textures.weaponIcons = {};
+        for (const [wk, wc] of Object.entries(v)) {
+          const glTex = this._uploadTexture(wc, false);
+          this.textures.weaponIcons[wk] = glTex;
+          // Upgrade WebGL texture in-place with our crisp Nano Banana PNG icon once loaded!
+          const img = new Image();
+          img.onload = () => {
+            const gl = this.gl;
+            gl.bindTexture(gl.TEXTURE_2D, glTex);
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+            gl.generateMipmap(gl.TEXTURE_2D);
+          };
+          img.src = `./assets/icons/weapons/${wk}.png`;
+        }
       } else if (k === 'glow') {
         this.textures.glow = this._uploadTexture(v, false);
       } else {

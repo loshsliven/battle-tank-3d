@@ -29,6 +29,7 @@ export function createTextures() {
     repair: makeRepairTexture(),
     slabSide: makeSlabSideTexture(),
     crateIcons: makeCrateIcons(),
+    weaponIcons: makeWeaponIcons(),
     glow: makeGlowTexture()
   };
 }
@@ -319,6 +320,9 @@ function makeSlabSideTexture() {
 function makeCrateIcons() {
   // Returns a map of powerupId -> canvas texture
   const defs = {
+    health:  { bg: '#0c2e1c', rim: '#4ade80', sym: '✚', col: '#86efac' },
+    armor:   { bg: '#0b263d', rim: '#38bdf8', sym: '🛡', col: '#bae6fd' },
+    mystery: { bg: '#261142', rim: '#ffd166', sym: '?', col: '#fde047' },
     star:    { bg: '#2b1e08', rim: '#ffd166', sym: '★', col: '#ffe082' },
     shield:  { bg: '#0c2736', rim: '#38e8ff', sym: '🛡', col: '#a5f3fc' },
     freeze:  { bg: '#10243f', rim: '#60a5fa', sym: '❄', col: '#dbeafe' },
@@ -360,6 +364,36 @@ function makeCrateIcons() {
     ctx.shadowColor = d.rim;
     ctx.shadowBlur = 14;
     ctx.fillText(d.sym, 64, 68);
+    out[k] = c;
+  }
+  return out;
+}
+
+function makeWeaponIcons() {
+  const defs = {
+    spread:  { bg: '#2b1608', rim: '#fb923c', sym: '🔱' },
+    laser:   { bg: '#270d38', rim: '#e879f9', sym: '⚡' },
+    missile: { bg: '#331114', rim: '#f87171', sym: '🚀' },
+    mortar:  { bg: '#2e2208', rim: '#facc15', sym: '💣' },
+    flame:   { bg: '#331407', rim: '#ff6b35', sym: '🔥' },
+    cryo:    { bg: '#092638', rim: '#38e8ff', sym: '❄' },
+    tesla:   { bg: '#1d123b', rim: '#a78bfa', sym: '🌩' },
+    mines:   { bg: '#0c2b1a', rim: '#4ade80', sym: '◎' }
+  };
+  const out = {};
+  for (const [k, d] of Object.entries(defs)) {
+    const c = makeCanvas(128, 128);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = d.bg;
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.strokeStyle = d.rim;
+    ctx.lineWidth = 8;
+    ctx.strokeRect(6, 6, 116, 116);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 58px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(d.sym, 64, 66);
     out[k] = c;
   }
   return out;

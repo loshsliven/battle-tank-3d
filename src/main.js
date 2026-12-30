@@ -1,12 +1,12 @@
 // Main entry point: wires WebGL2 renderer, audio, input, UI & RAF game loop
 
-import { createTextures } from './textures.js?v=14';
-import { Renderer3D } from './renderer.js?v=47';
+import { createTextures } from './textures.js?v=66';
+import { Renderer3D } from './renderer.js?v=66';
 import { registerAllModels } from './models.js?v=47';
 import { preloadCC0Models } from './gltf.js?v=38';
 import { SoundEngine, SOUND_PACKS, SFX_CATEGORIES } from './audio.js?v=50';
-import { STAGES, POWERUP_DEFS, ENEMY_SPECS, WEAPONS, DEATHMATCH_MAPS } from './levels.js?v=65';
-import { BattleCityGame } from './game.js?v=65';
+import { STAGES, POWERUP_DEFS, ENEMY_SPECS, WEAPONS, DEATHMATCH_MAPS } from './levels.js?v=66';
+import { BattleCityGame } from './game.js?v=66';
 import { KeybindManager, ACTIONS, GLOBAL_ACTIONS, formatKeyCode } from './keybinds.js?v=50';
 import { GarageManager, PAINT_JOBS, SPRAY_PATTERNS, TOPPERS, CHASSIS_KITS, TRACK_KITS, ARMOR_KITS, TURRET_KITS, BARREL_STYLES, UPGRADE_DEFS, BLINK_COST, MAX_BLINK_CHARGES } from './garage.js?v=45';
 import { getWeaponSvg } from './weaponIcons.js?v=39';

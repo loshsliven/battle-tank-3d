@@ -1,7 +1,7 @@
 // Core simulation & 3D scene rendering for Defense Budget
 
 import { mat4, clamp, lerp, lerpAngle, randRange } from './math.js?v=14';
-import { GRID_W, GRID_H, STAGES, THEMES, ENEMY_SPECS, POWERUP_DEFS, POWERUP_IDS, WEAPONS, DEATHMATCH_MAPS, COOP_MUTATORS } from './levels.js?v=65';
+import { GRID_W, GRID_H, STAGES, THEMES, ENEMY_SPECS, POWERUP_DEFS, POWERUP_IDS, WEAPONS, DEATHMATCH_MAPS, COOP_MUTATORS } from './levels.js?v=66';
 import { PLAYER_COLORS, TANK_STYLES } from './net.js?v=61';
 import { RADIO_BANTER, PROP_QUIPS, CHASSIS_KITS, TRACK_KITS, ARMOR_KITS, TURRET_KITS, BARREL_STYLES } from './garage.js?v=45';
 import { pickQuip } from './characters.js?v=14';
@@ -189,6 +189,9 @@ export class BattleCityGame {
     this.mines = [];
     this.arcs = [];
     this.lavaVents = [];
+    this.biomeHazards = [];
+    this.fireZones = [];
+    this.volcanoVentTimer = 14;
     this.eventTimer = 18;
     this.blackoutTimer = 0;
     this.convoySpawned = false;
@@ -283,10 +286,10 @@ export class BattleCityGame {
               this.subHp[sIdx] = hpVal;
             }
           }
-          // Seed hidden supply packages inside ~16% of destructible brick walls!
+          // Seed hidden supply packages inside ~16% of destructible brick walls (includes ? Mystery Crates!)
           if (ch === 'B' && Math.random() < 0.16) {
             const lr = Math.random();
-            const lootKind = lr < 0.36 ? 'health' : lr < 0.72 ? 'armor' : lr < 0.94 ? 'weapon' : 'powerup';
+            const lootKind = lr < 0.30 ? 'health' : lr < 0.60 ? 'armor' : lr < 0.76 ? 'mystery' : 'weapon';
             this.brickLoot.set(`${c},${r}`, lootKind);
           }
         } else if (ch === 'W') {
@@ -308,6 +311,21 @@ export class BattleCityGame {
           this.hqPos = [wx, 0, wz];
         }
       }
+    }
+
+    // Living Biome Arena Signature Permanent Hazards!
+    if (this.theme === THEMES.desert) {
+      // Desert Oil Refinery: 2 Shootable Fuel Valves that ignite a 6s wall of fire down their pipeline lane!
+      this.biomeHazards.push(
+        { kind: 'valve', x: -5, z: 0, cd: 0, dir: -1 },
+        { kind: 'valve', x: 5, z: 0, cd: 0, dir: 1 }
+      );
+    } else if (this.theme === THEMES.citadel) {
+      // Citadel Tesla Grid: 2 Power Pylons that arc lightning between steel pillars every 15s (or immediately when shot!)
+      this.biomeHazards.push(
+        { kind: 'pylon', x: -5, z: -4, tx: 5, tz: -4, cd: 12 },
+        { kind: 'pylon', x: 5, z: 4, tx: -5, tz: 4, cd: 15 }
+      );
     }
 
     // Add 4 bonus destructible yard supply crates on wide flanks if none placed manually
@@ -997,8 +1015,8 @@ export class BattleCityGame {
           this._spawnRing(lx, 0.2, lz, 1.45, [1.0, 0.85, 0.3], 0.45);
           if (this.gameMode !== 'deathmatch') this._addFloatPop(lx, 1.0, lz, '📦 HIDDEN PACKAGE!', '#ffd166', 14);
           if (lootKind === 'weapon') {
-            this._spawnWeaponParcel(lx, lz, Math.random() < 0.25);
-          } else if (lootKind === 'health' || lootKind === 'armor') {
+            this._spawnWeaponParcel(lx, lz, Math.random() < 0.35);
+          } else if (lootKind === 'health' || lootKind === 'armor' || lootKind === 'mystery') {
             this._spawnPowerup(lootKind, lx, lz);
           } else {
             this._spawnPowerup(null, lx, lz);
@@ -1235,10 +1253,10 @@ export class BattleCityGame {
     if (this.powerups.length >= 4 && !forceId) return;
     let id = forceId;
     if (!id) {
-      // Weighted pool with generous Health & Armor packages + action power-ups!
+      // Weighted pool with generous Health, Armor & ? Mystery Crates!
       const pool = this.gameMode === 'deathmatch'
-        ? ['health', 'health', 'armor', 'armor', 'star', 'shield', 'triple', 'laser', 'missile', 'turbo', 'drone', 'hover', 'freeze']
-        : ['health', 'health', 'armor', 'armor', 'star', 'star', 'shield', 'triple', 'laser', 'missile', 'turbo', 'drone', 'hover', 'freeze', 'fortress', 'nuke', 'life'];
+        ? ['health', 'health', 'armor', 'armor', 'mystery', 'mystery', 'star', 'shield', 'turbo', 'drone', 'hover', 'freeze']
+        : ['health', 'health', 'armor', 'armor', 'mystery', 'mystery', 'star', 'star', 'shield', 'triple', 'laser', 'missile', 'turbo', 'drone', 'hover', 'freeze', 'fortress', 'nuke', 'life'];
       id = pool[Math.floor(Math.random() * pool.length)];
     }
     let x = fx, z = fz;
@@ -1579,25 +1597,29 @@ export class BattleCityGame {
           this.audio.playPowerupSpawn();
         }
       }
-      // Periodically regenerate destroyed obstacles & barrels every 24s so terrain stays tactical!
-      this.dmRegenTimer = (this.dmRegenTimer || 24) - camDt;
+      // Periodically air-drop chunky 2×1 brick/concrete cover barricades every 16s so cover refreshes cleanly!
+      this.dmRegenTimer = (this.dmRegenTimer || 16) - camDt;
       if (this.dmRegenTimer <= 0 && this.dmTimer > 12) {
-        this.dmRegenTimer = 24;
+        this.dmRegenTimer = 16;
         const regenSpots = [
-          [-9, -3], [9, -3], [-9, 3], [9, 3], [-5, 0], [5, 0],
-          [0, -4], [0, 4], [-7, -5], [7, -5], [-7, 5], [7, 5]
+          [-9, -3], [8, -3], [-9, 3], [8, 3], [-5, 0], [4, 0],
+          [-1, -4], [-1, 4], [-7, -5], [6, -5], [-7, 5], [6, 5]
         ];
         let rebuilt = 0;
         for (const [rx, rz] of regenSpots) {
-          if (rebuilt >= 4) break;
-          if (Math.random() > 0.45) continue;
-          const busy = this.players.some(pl => pl.alive && Math.hypot(pl.x - rx, pl.z - rz) < 1.5) ||
-                       this.enemies.some(en => en.alive && Math.hypot(en.x - rx, en.z - rz) < 1.5);
+          if (rebuilt >= 3) break;
+          if (Math.random() > 0.5) continue;
+          const busy = this.players.some(pl => pl.alive && Math.hypot(pl.x - rx, pl.z - rz) < 1.8) ||
+                       this.enemies.some(en => en.alive && Math.hypot(en.x - rx, en.z - rz) < 1.8);
           if (busy) continue;
           const c = rx + CENTER_X, r = rz + CENTER_Z;
+          const mat = Math.random() < 0.38 ? SUB_CONCRETE : SUB_BRICK;
           if (this.getSub(c * 2, r * 2) === SUB_EMPTY) {
-            this.setTileSubs(c, r, Math.random() < 0.35 ? SUB_CONCRETE : SUB_BRICK);
-            this._spawnRing(rx, 0.15, rz, 1.2, [1.0, 0.82, 0.25], 0.45);
+            this.setTileSubs(c, r, mat);
+            if (c + 1 < GRID_W - 1 && this.getSub((c + 1) * 2, r * 2) === SUB_EMPTY) {
+              this.setTileSubs(c + 1, r, mat);
+            }
+            this._spawnRing(rx + 0.5, 0.15, rz, 1.4, [1.0, 0.82, 0.25], 0.45);
             rebuilt++;
           }
         }
@@ -1841,6 +1863,17 @@ export class BattleCityGame {
           p.blinkCd = 0; // Reset Blink immediately on respawn!
           p.leaderBoostTimer = 0;
           p.iframeTimer = 0;
+          // Respawn Counter-Kit in Deathmatch: 5s Revenge Edge vs #1 Leader + 1 random tactical counter-weapon!
+          if (this.gameMode === 'deathmatch') {
+            p.revengeTimer = 5.0;
+            const kitChoices = [['spread', 2], ['cryo', 1], ['mines', 1]];
+            const [kw, ka] = kitChoices[Math.floor(Math.random() * kitChoices.length)];
+            const kIdx = WEAPONS.findIndex(w => w.id === kw);
+            if (kIdx >= 0) {
+              p.ammo[kIdx] = Math.max(p.ammo[kIdx] || 0, ka);
+              p.weaponIdx = kIdx;
+            }
+          }
           this._spawnRing(p.x, 0.08, p.z, 1.4, p.color, 0.45);
         }
       }
@@ -1911,6 +1944,7 @@ export class BattleCityGame {
       }
     }
     if (p.leaderBoostTimer > 0) p.leaderBoostTimer = Math.max(0, p.leaderBoostTimer - dt);
+    if (p.revengeTimer > 0) p.revengeTimer = Math.max(0, p.revengeTimer - dt);
 
     // Ensure currently selected weapon is allowed by tactical loadout
     if (!this._isWeaponAllowed(p.weaponIdx)) {
@@ -2634,6 +2668,8 @@ export class BattleCityGame {
   }
 
   _collapseBridgeNear(x, z, rad = 1.1) {
+    // Jungle Temple Ruins has 2 permanent indestructible stone temple bridges!
+    if (this.theme === THEMES.jungle) return;
     for (const br of this.bridgeTiles) {
       if (br.intact && Math.hypot(br.x - x, br.z - z) < rad) {
         br.hp--;
@@ -2712,10 +2748,56 @@ export class BattleCityGame {
             this._damageEnemy(e, 6, null, 'flame', f.x, f.z);
           }
         }
-        // Keep forest fire localized to the ignited tile (never chain-burn the whole map!)
+        // Keep forest fire localized to the ignited tile (Jungle canopy regrows after 12s!)
         if (f.burnTimer <= 0) {
           f.burnt = true;
+          if (this.theme === THEMES.jungle) f.regrowTimer = 12.0;
           this._addSmoke(f.x, 0.35, f.z, 0.45, [0.22, 0.2, 0.2], 0.65);
+        }
+      } else if (f.burnt && f.regrowTimer > 0) {
+        f.regrowTimer -= dt;
+        if (f.regrowTimer <= 0) {
+          f.burnt = false;
+          this._spawnRing(f.x, 0.15, f.z, 0.9, [0.22, 0.92, 0.38], 0.4);
+        }
+      }
+    }
+    // Living Biome Hazards update (Citadel Power Pylons, Desert Fuel Valves, Volcano Magma Vents!)
+    for (const hz of this.biomeHazards) {
+      if (hz.cd > 0) hz.cd = Math.max(0, hz.cd - dt);
+      if (hz.kind === 'pylon' && hz.cd <= 0) {
+        this._triggerBiomeHazard(hz, null);
+      }
+    }
+    if (this.theme === THEMES.volcano && this.mode === 'playing') {
+      this.volcanoVentTimer = (this.volcanoVentTimer ?? 14) - dt;
+      if (this.volcanoVentTimer <= 0) {
+        this.volcanoVentTimer = 18;
+        for (const vx of [-2, 0, 2]) {
+          this.fireZones.push({ x: vx, z: 0, r: 0.95, life: 8.0, tick: 0, color: [1.0, 0.38, 0.08], owner: null });
+        }
+      }
+    }
+    for (let fi = this.fireZones.length - 1; fi >= 0; fi--) {
+      const fz = this.fireZones[fi];
+      fz.life -= dt;
+      if (fz.life <= 0) { this.fireZones.splice(fi, 1); continue; }
+      if (Math.random() < dt * 9) {
+        this._addSpark(fz.x + randRange(-0.4, 0.4), randRange(0.2, 0.7), fz.z + randRange(-0.4, 0.4), fz.color || [1.0, 0.45, 0.1], 0.32);
+      }
+      fz.tick = (fz.tick || 0) + dt;
+      if (fz.tick >= 0.45) {
+        fz.tick = 0;
+        for (const pl of this.players) {
+          if (pl.alive && Math.hypot(pl.x - fz.x, pl.z - fz.z) < fz.r) {
+            pl.burnTimer = Math.max(pl.burnTimer || 0, 2.0);
+            this._damagePlayer(pl, 8, 'flame', fz.owner || null);
+          }
+        }
+        for (const en of this.enemies) {
+          if (en.alive && Math.hypot(en.x - fz.x, en.z - fz.z) < fz.r) {
+            this._damageEnemy(en, 10, fz.owner || null, 'flame');
+          }
         }
       }
     }
@@ -3703,6 +3785,18 @@ export class BattleCityGame {
         continue;
       }
 
+      // Check Living Biome shootable hazards (Desert Fuel Valves & Citadel Power Pylons!)
+      let hitHazard = false;
+      for (const hz of this.biomeHazards) {
+        if (hz.cd <= 0 && Math.hypot(nx - hz.x, nz - hz.z) < 0.58) {
+          this._triggerBiomeHazard(hz, b.owner || null);
+          b.alive = false;
+          hitHazard = true;
+          break;
+        }
+      }
+      if (hitHazard) continue;
+
       // Check sub-tile brick / concrete (2-HP) / steel hit
       const [sc, sr] = this.worldToSub(nx, nz);
       const cell = this.getSub(sc, sr);
@@ -3977,6 +4071,36 @@ export class BattleCityGame {
         this._spawnRing(p.x, 0.3, p.z, 1.7, [0.22, 0.74, 0.97], 0.45);
         this._addLocalPop(p, p.x, 1.25, p.z, `+45 ARMOR (${Math.round(p.armor)})`, '#38bdf8', 16);
         break;
+      case 'mystery': {
+        // Mystery ? Crate: rolls a surprise high-impact tactical bonus!
+        const r = Math.random();
+        let mTxt = '';
+        if (r < 0.22) {
+          p.shieldTimer = Math.max(p.shieldTimer, 10);
+          mTxt = '❓ MYSTERY: SHIELD DOME!';
+        } else if (r < 0.42) {
+          p.turboTimer = Math.max(p.turboTimer, 10);
+          mTxt = '❓ MYSTERY: TURBO OVERDRIVE!';
+        } else if (r < 0.60) {
+          p.armor = Math.min(p.maxArmor || 80, (p.armor || 0) + 50);
+          mTxt = '❓ MYSTERY: +50 ARMOR!';
+        } else if (r < 0.76) {
+          p.hp = Math.min(p.maxHp, p.hp + 55);
+          mTxt = '❓ MYSTERY: +55 HP SURGE!';
+        } else {
+          const rarePool = [['laser', 1], ['mortar', 2], ['mines', 2], ['tesla', 2]];
+          const [rw, ra] = rarePool[Math.floor(Math.random() * rarePool.length)];
+          const rIdx = WEAPONS.findIndex(w => w.id === rw);
+          if (rIdx >= 0) {
+            p.ammo[rIdx] = Math.min(WEAPONS[rIdx].maxAmmo * 2, (p.ammo[rIdx] || 0) + ra);
+            if ((p.ammo[p.weaponIdx] || 0) <= 0) p.weaponIdx = rIdx;
+            mTxt = `❓ MYSTERY: +${ra} ${WEAPONS[rIdx].name}!`;
+          }
+        }
+        this._spawnRing(p.x, 0.35, p.z, 2.0, [0.98, 0.84, 0.24], 0.5);
+        this._addLocalPop(p, p.x, 1.32, p.z, mTxt, '#fde047', 16);
+        break;
+      }
       case 'star':
         p.tier = Math.min(4, p.tier + 1);
         p.maxHp = Math.max(p.maxHp, (p.tier >= 4 ? 5 : p.tier >= 3 ? 4 : 3) * 25 + 25);
@@ -4271,25 +4395,27 @@ export class BattleCityGame {
     }
   }
 
-  _spawnWeaponParcel(x, z, forceRare = false) {
-    if (this.weaponDrops.length >= 10) this.weaponDrops.shift();
-    // Rarity-weighted weapon parcel table (strongest weapons like Rail Laser drop much less often!)
+  _spawnWeaponParcel(x, z, forceRare = false, forcedWId = null, forcedAmt = null, pickupDelay = 0) {
+    if (this.weaponDrops.length >= 16) this.weaponDrops.shift();
+    // Boosted rare weapon drop rates so Laser, Mortar, Mines & Tesla appear regularly every match!
     const r = Math.random();
-    let wId = 'spread', amt = 4;
-    if (forceRare) {
-      if (r < 0.25) { wId = 'laser'; amt = 1; }
-      else if (r < 0.55) { wId = 'mortar'; amt = 2; }
-      else if (r < 0.80) { wId = 'mines'; amt = 2; }
-      else { wId = 'missile'; amt = 3; }
-    } else {
-      if (r < 0.22) { wId = 'spread'; amt = 4; }
-      else if (r < 0.40) { wId = 'flame'; amt = 6; }
-      else if (r < 0.56) { wId = 'cryo'; amt = 4; }
-      else if (r < 0.69) { wId = 'missile'; amt = 3; }
-      else if (r < 0.80) { wId = 'tesla'; amt = 3; }
-      else if (r < 0.89) { wId = 'mines'; amt = 2; }
-      else if (r < 0.95) { wId = 'mortar'; amt = 2; }
-      else { wId = 'laser'; amt = 1; } // Rarest (5%) — 165 DMG 3.5s Charged Rail Laser!
+    let wId = forcedWId || 'spread', amt = forcedAmt || 4;
+    if (!forcedWId) {
+      if (forceRare) {
+        if (r < 0.32) { wId = 'laser'; amt = 1; }
+        else if (r < 0.58) { wId = 'mortar'; amt = 2; }
+        else if (r < 0.82) { wId = 'mines'; amt = 2; }
+        else { wId = 'tesla'; amt = 3; }
+      } else {
+        if (r < 0.12) { wId = 'spread'; amt = 4; }
+        else if (r < 0.24) { wId = 'flame'; amt = 6; }
+        else if (r < 0.37) { wId = 'cryo'; amt = 4; }
+        else if (r < 0.51) { wId = 'missile'; amt = 3; }
+        else if (r < 0.64) { wId = 'tesla'; amt = 3; }
+        else if (r < 0.77) { wId = 'mines'; amt = 2; }
+        else if (r < 0.89) { wId = 'mortar'; amt = 2; }
+        else { wId = 'laser'; amt = 1; } // 11% Rail Laser!
+      }
     }
     const wIdx = WEAPONS.findIndex(w => w.id === wId);
     if (wIdx < 0) return;
@@ -4310,10 +4436,54 @@ export class BattleCityGame {
       icon: w.icon,
       colorHex: hex,
       rgb,
-      life: 22,
+      life: 24,
+      pickupDelay: pickupDelay || 0,
       bob: randRange(0, Math.PI * 2)
     });
-    this._spawnRing(x, 0.12, z, 1.1, rgb, 0.4);
+    this._spawnRing(x, 0.12, z, 1.0, rgb, 0.38);
+  }
+
+  _triggerBiomeHazard(hz, owner) {
+    if (hz.kind === 'valve') {
+      hz.cd = 14.0;
+      this.audio.playFlame(hz.x, hz.z);
+      this._spawnRing(hz.x, 0.25, hz.z, 1.8, [1.0, 0.45, 0.1], 0.45);
+      // Ignite a 6-second burning pipeline wall of fire across that lane!
+      for (let k = 0; k < 5; k++) {
+        const fx = clamp(hz.x + hz.dir * (k * 1.4), -HALF_W + 1, HALF_W - 1);
+        this.fireZones.push({ x: fx, z: hz.z, r: 0.92, life: 6.0, tick: 0, color: [1.0, 0.48, 0.1], owner });
+      }
+    } else if (hz.kind === 'pylon') {
+      hz.cd = 15.0;
+      this.audio.playTesla(hz.x, hz.z);
+      // Fire jagged high-voltage lightning between steel pillars!
+      const segs = 6;
+      let px = hz.x, pz = hz.z;
+      for (let k = 1; k <= segs; k++) {
+        const t = k / segs;
+        const jit = k < segs ? randRange(-0.45, 0.45) : 0;
+        const qx = lerp(hz.x, hz.tx, t);
+        const qz = lerp(hz.z, hz.tz, t) + jit;
+        this.arcs.push({ x1: px, z1: pz, x2: qx, z2: qz, life: 0.45, maxLife: 0.45, color: [0.28, 0.94, 1.0] });
+        px = qx; pz = qz;
+      }
+      this._spawnRing(hz.x, 0.3, hz.z, 1.5, [0.28, 0.94, 1.0], 0.4);
+      this._spawnRing(hz.tx, 0.3, hz.tz, 1.5, [0.28, 0.94, 1.0], 0.4);
+      // Shock any tank caught along the beam!
+      const minX = Math.min(hz.x, hz.tx) - 0.6, maxX = Math.max(hz.x, hz.tx) + 0.6;
+      for (const pl of this.players) {
+        if (pl.alive && pl.x >= minX && pl.x <= maxX && Math.abs(pl.z - hz.z) < 0.95) {
+          pl.shockTimer = 1.6;
+          this._damagePlayer(pl, 18, 'tesla', owner);
+        }
+      }
+      for (const en of this.enemies) {
+        if (en.alive && en.x >= minX && en.x <= maxX && Math.abs(en.z - hz.z) < 0.95) {
+          en.stunTimer = Math.max(en.stunTimer || 0, 0.8);
+          this._damageEnemy(en, 22, owner, 'tesla');
+        }
+      }
+    }
   }
 
   _updateWeaponDrops(dt) {
@@ -4321,6 +4491,7 @@ export class BattleCityGame {
       const wd = this.weaponDrops[i];
       wd.bob += dt * 3.5;
       wd.life -= dt;
+      if (wd.pickupDelay > 0) { wd.pickupDelay = Math.max(0, wd.pickupDelay - dt); continue; }
       if (wd.life <= 0) {
         this.weaponDrops.splice(i, 1);
         continue;
@@ -4427,8 +4598,9 @@ export class BattleCityGame {
     for (const pl of this.players) if ((pl.dmScore || 0) > topDmBefore) topDmBefore = pl.dmScore || 0;
     const wasLeader = this.gameMode === 'deathmatch' && topDmBefore > 0 && (p.dmScore || 0) === topDmBefore;
 
-    // True granular HP & Armor damage — Brittle Frostbite (+25% shatter) + Hitmarker!
-    let dmg = Math.max(1, Math.round(dmgAmount * ((p.chillTimer || 0) > 0 && dmgType !== 'cryo' ? 1.25 : 1.0)));
+    // True granular HP & Armor damage — Brittle Frostbite (+25%) + 5s Respawn Revenge vs #1 Leader (+20%)!
+    const revMult = (wasLeader && attacker && (attacker.revengeTimer || 0) > 0) ? 1.2 : 1.0;
+    let dmg = Math.max(1, Math.round(dmgAmount * revMult * ((p.chillTimer || 0) > 0 && dmgType !== 'cryo' ? 1.25 : 1.0)));
     if (this._isLocalPlayer(attacker) && this.ui.flashHitmarker) {
       this.ui.flashHitmarker(dmg >= 30);
     }
@@ -4475,9 +4647,24 @@ export class BattleCityGame {
       const hadBounty = wasLeader || (p.streak || 0) >= 3;
       p.streak = 0;
       p.respawnTimer = 2.5;
-      // Slain player/bot drops a Weapon Parcel + a Health or Armor Pack!
-      this._spawnWeaponParcel(p.x - 0.35, p.z, hadBounty);
-      this._spawnPowerup(Math.random() < 0.5 ? 'health' : 'armor', p.x + 0.35, p.z);
+      // Full Weapon Pinata on Kill: scatter ALL of the slain tank's carried weapons in a 2.2-tile ring (0.55s contest delay)!
+      let droppedAny = false;
+      const carried = [];
+      for (let wi = 0; wi < WEAPONS.length; wi++) {
+        if ((p.ammo[wi] || 0) > 0) {
+          carried.push([WEAPONS[wi].id, Math.min(WEAPONS[wi].maxAmmo, p.ammo[wi])]);
+          p.ammo[wi] = 0;
+        }
+      }
+      carried.forEach(([wId, amt], idx) => {
+        const ang = (idx / Math.max(1, carried.length)) * Math.PI * 2 + randRange(-0.25, 0.25);
+        const rad = randRange(1.8, 2.5);
+        this._spawnWeaponParcel(p.x + Math.cos(ang) * rad, p.z + Math.sin(ang) * rad, false, wId, amt, 0.55);
+        droppedAny = true;
+      });
+      if (!droppedAny) this._spawnWeaponParcel(p.x - 0.5, p.z, hadBounty, null, null, 0.45);
+      const dropRoll = Math.random();
+      this._spawnPowerup(dropRoll < 0.34 ? 'health' : dropRoll < 0.68 ? 'armor' : 'mystery', p.x + 0.55, p.z);
       if (attacker && attacker !== p) {
         const otMult = this.dmOvertime ? 2 : 1;
         const pts = (hadBounty ? 6 : 3) * otMult;
@@ -5512,13 +5699,46 @@ export class BattleCityGame {
       r.drawMesh(crateMesh, m, { color: crateMesh === 'propCrate' ? [0.78, 0.56, 0.24] : [1, 1, 1], shininess: 28, spec: 0.3, rim: 0.22 });
     }
 
-    // Weapon Parcels (tight crisp rings — tall beacon ONLY on ultra-rare Rail Laser!)
+    // Living Biome Hazards (Desert Fuel Valves, Citadel Power Pylons & Active Fire/Magma Trenches!)
+    for (const hz of this.biomeHazards) {
+      const ready = hz.cd <= 0;
+      if (hz.kind === 'valve') {
+        const vc = ready ? [1.0, 0.48, 0.12] : [0.35, 0.25, 0.22];
+        mat4.compose(m, hz.x, 0.32, hz.z, 0, this.time * (ready ? 2.2 : 0.3), 0, 0.52, 0.52, 0.52);
+        r.drawMesh('box', m, { color: vc, emissive: ready ? [0.65, 0.22, 0.04] : [0, 0, 0], shininess: 70 });
+        if (ready) {
+          mat4.compose(m, hz.x, 0.07, hz.z, 0, -this.time * 2, 0, 0.92, 0.4, 0.92);
+          r.drawMesh('ring', m, { color: [1.0, 0.48, 0.12], emissive: [1.0, 0.38, 0.08], alpha: 0.65, unlit: true, castShadow: false });
+        }
+      } else if (hz.kind === 'pylon') {
+        const pc = ready ? [0.28, 0.94, 1.0] : [0.25, 0.42, 0.55];
+        mat4.compose(m, hz.x, 0.55, hz.z, 0, this.time * 1.5, 0, 0.42, 1.1, 0.42);
+        r.drawMesh('box', m, { color: pc, emissive: ready ? [0.2, 0.72, 0.85] : [0.04, 0.12, 0.18], shininess: 85 });
+        const pr = 0.75 + (1 - clamp(hz.cd / 15, 0, 1)) * 0.4;
+        mat4.compose(m, hz.x, 0.08, hz.z, 0, this.time * 3.5, 0, pr, 0.4, pr);
+        r.drawMesh('ring', m, { color: [0.28, 0.94, 1.0], emissive: [0.22, 0.88, 1.0], alpha: 0.55, unlit: true, castShadow: false });
+      }
+    }
+    for (const fz of this.fireZones) {
+      const pulse = 0.82 + Math.sin(this.time * 12 + fz.x) * 0.14;
+      mat4.compose(m, fz.x, 0.09, fz.z, 0, this.time * 3, 0, fz.r * pulse, 0.45, fz.r * pulse);
+      r.drawMesh('ring', m, { color: [1.0, 0.45, 0.08], emissive: [1.0, 0.35, 0.05], alpha: 0.82, unlit: true, castShadow: false });
+    }
+
+    // 3D Floating Weapon-Icon Pickups (textured directly with our Nano Banana weapon artwork!)
     for (const wd of this.weaponDrops) {
-      const y = 0.32 + Math.sin(wd.bob) * 0.08;
-      mat4.compose(m, wd.x, y, wd.z, 0.22, wd.bob * 0.9, 0.18, 0.52, 0.38, 0.52);
-      r.drawMesh('box', m, { color: wd.rgb, emissive: [wd.rgb[0] * 0.5, wd.rgb[1] * 0.5, wd.rgb[2] * 0.5], shininess: 90, spec: 0.9 });
-      mat4.compose(m, wd.x, 0.07, wd.z, 0, -wd.bob, 0, 0.68, 0.35, 0.68);
-      r.drawMesh('ring', m, { color: wd.rgb, emissive: wd.rgb, alpha: 0.5, unlit: true, castShadow: false });
+      const y = 0.52 + Math.sin(wd.bob) * 0.1;
+      const wTex = tex.weaponIcons ? tex.weaponIcons[wd.wId] : null;
+      mat4.compose(m, wd.x, y, wd.z, 0.08 * Math.sin(wd.bob), wd.bob * 0.85, 0, 0.72, 0.72, 0.14);
+      r.drawMesh('box', m, {
+        tex: wTex,
+        color: wTex ? [1, 1, 1] : wd.rgb,
+        emissive: [wd.rgb[0] * 0.36, wd.rgb[1] * 0.36, wd.rgb[2] * 0.36],
+        shininess: 90,
+        spec: 0.85
+      });
+      mat4.compose(m, wd.x, 0.07, wd.z, 0, -wd.bob, 0, 0.70, 0.35, 0.70);
+      r.drawMesh('ring', m, { color: wd.rgb, emissive: wd.rgb, alpha: 0.55, unlit: true, castShadow: false });
       if (wd.wId === 'laser') {
         mat4.compose(m, wd.x, 0.02, wd.z, 0, 0, 0, 0.55, 2.2, 0.55);
         r.drawMesh('beacon', m, { color: wd.rgb, emissive: wd.rgb, alpha: 0.22, unlit: true, noCull: true });
