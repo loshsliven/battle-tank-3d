@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="description" content="Defense Budget — Tactical toy-diorama tank defense with destructible fortresses, unhinged bosses, mouse-aimed turrets, and questionable municipal spending." />
   <title>DEFENSE BUDGET — Tactical Tank Satire</title>
-  <link rel="stylesheet" href="./styles.css?v=55" />
+  <link rel="stylesheet" href="./styles.css?v=56" />
 </head>
 <body>
   <div id="app">
@@ -257,7 +257,7 @@
           <span id="pad-indicator" class="aaa-pill pad-off">🎮 NO PAD</span>
           <a class="aaa-pill" href="./assets.html" style="text-decoration:none;color:inherit;">📦 ASSETS</a>
           <span class="aaa-score">HI <strong id="nes-high-score">000000</strong></span>
-          <span class="aaa-pill" style="opacity:0.65;">v55</span>
+          <span class="aaa-pill" style="opacity:0.65;">v56</span>
         </div>
         <!-- Hidden legacy compat tags -->
         <span id="nes-p1-score" class="hidden">000000</span>
@@ -681,13 +681,13 @@
           <h2 class="fb-big-title" id="fb-title">LEAVE FEEDBACK</h2>
           <p class="fb-subtitle" id="fb-subtitle">Pick the game elements you want to review, tap quick ratings, and share your thoughts in English or Bulgarian (Кирилица)!</p>
 
-          <form id="feedback-form">
-            <div class="fb-field">
-              <label id="fb-lbl-tags">GAME ELEMENTS &amp; ARTIFACTS (SELECT ANY)</label>
-              <div class="fb-tag-grid" id="fb-tag-grid"></div>
-            </div>
+          <form id="feedback-form" class="fb-two-col">
+            <div class="fb-col-left">
+              <div class="fb-field">
+                <label id="fb-lbl-tags">GAME ELEMENTS &amp; ARTIFACTS (SELECT ANY)</label>
+                <div class="fb-tag-grid" id="fb-tag-grid"></div>
+              </div>
 
-            <div class="fb-row-2">
               <div class="fb-field">
                 <label id="fb-lbl-pacing">GAME SPEED / PACING</label>
                 <div class="fb-pulse-row" id="fb-pacing-row">
@@ -696,6 +696,7 @@
                   <button type="button" class="fb-pulse-btn" data-pace="fast">Too Fast</button>
                 </div>
               </div>
+
               <div class="fb-field">
                 <label id="fb-lbl-diff">DIFFICULTY</label>
                 <div class="fb-pulse-row" id="fb-diff-row">
@@ -704,13 +705,7 @@
                   <button type="button" class="fb-pulse-btn" data-diff="hard">Too Hard</button>
                 </div>
               </div>
-            </div>
 
-            <div class="fb-row-2">
-              <div class="fb-field">
-                <label for="fb-name" id="fb-lbl-name">YOUR NAME / NICKNAME (OPTIONAL)</label>
-                <input id="fb-name" type="text" maxlength="60" placeholder="e.g. Alex / Алекс" />
-              </div>
               <div class="fb-field">
                 <label id="fb-lbl-rating">OVERALL RATING</label>
                 <div class="fb-stars" id="fb-stars">
@@ -723,21 +718,28 @@
               </div>
             </div>
 
-            <div class="fb-field">
-              <label for="fb-liked" id="fb-lbl-liked">WHAT WORKED BEST? (OPTIONAL)</label>
-              <input id="fb-liked" type="text" maxlength="800" placeholder="Favorite weapon, boss transform, sound, or moment..." />
-            </div>
+            <div class="fb-col-right">
+              <div class="fb-field">
+                <label for="fb-name" id="fb-lbl-name">YOUR NAME / NICKNAME (OPTIONAL)</label>
+                <input id="fb-name" type="text" maxlength="60" placeholder="e.g. Alex / Алекс" />
+              </div>
 
-            <div class="fb-field">
-              <label for="fb-msg" id="fb-lbl-msg">WHAT SHOULD BE IMPROVED OR FIXED?</label>
-              <textarea id="fb-msg" maxlength="3000" placeholder="Write your review or suggestions here... / Напиши отзива си тук..."></textarea>
-            </div>
+              <div class="fb-field">
+                <label for="fb-liked" id="fb-lbl-liked">WHAT WORKED BEST? (OPTIONAL)</label>
+                <input id="fb-liked" type="text" maxlength="800" placeholder="Favorite weapon, boss transform, sound, or moment..." />
+              </div>
 
-            <div class="fb-actions">
-              <a href="./feedback.html" target="_blank" rel="noopener" style="font-size:12px;color:#94a3b8;text-decoration:underline;" id="fb-review-link">View All Reviews ↗</a>
-              <button type="submit" class="btn-primary" id="fb-submit-btn">✉ SUBMIT REVIEW</button>
+              <div class="fb-field" style="flex:1;display:flex;flex-direction:column;">
+                <label for="fb-msg" id="fb-lbl-msg">WRITE YOUR FEEDBACK / REVIEW (EN OR БЪЛГАРСКИ)</label>
+                <textarea id="fb-msg" maxlength="3000" placeholder="Write your written review, bugs, or suggestions here... / Напиши своя писмен отзив тук..."></textarea>
+              </div>
+
+              <div class="fb-actions">
+                <a href="./feedback.html" target="_blank" rel="noopener" style="font-size:12px;color:#94a3b8;text-decoration:underline;" id="fb-review-link">View All Reviews ↗</a>
+                <button type="submit" class="btn-primary" id="fb-submit-btn">✉ SUBMIT REVIEW</button>
+              </div>
+              <div class="fb-status" id="fb-status"></div>
             </div>
-            <div class="fb-status" id="fb-status"></div>
           </form>
         </div>
       </div>
