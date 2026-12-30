@@ -2,9 +2,21 @@
   "displayName": "DEFENSE BUDGET (battle-tank-3d)",
   "tagline": "800 billion for ONE tank — Steam-quality toy-diorama 3D tank defense",
   "status": "In Progress",
-  "phase": "Build ?v=40 · Craft Pass",
+  "phase": "Build ?v=47 · Beta Testing Ground Live",
   "accentColor": "#f59e0b",
   "links": [
+    {
+      "category": "Live Website",
+      "label": "Cloudflare Pages Beta Testing Ground (battle-tank-3d.pages.dev)",
+      "url": "https://battle-tank-3d.pages.dev",
+      "note": "Auto-deployed from GitHub main branch — flat full-screen 29×17 widescreen arena, 25% slower tactical speed, rechargeable Blink, and Military-Unit-to-Robot bosses."
+    },
+    {
+      "category": "GitHub Repo",
+      "label": "GitHub Repository (loshsliven/battle-tank-3d)",
+      "url": "https://github.com/loshsliven/battle-tank-3d",
+      "note": "Source repository connected to Cloudflare Pages for automatic beta builds on push to main."
+    },
     {
       "category": "Release Bundle",
       "label": "itch.io HTML5 Upload Bundle (battle-tank-3d-itch.zip)",
@@ -20,7 +32,7 @@
       "Keep all IP original to DEFENSE BUDGET (no legacy Battle City / Iron Eagle / NES wording).",
       "Honor CC0 audio attribution (LICENSE_CC0.txt) and prepare honest Steamworks AI Content Disclosure before store launch."
     ],
-    "nextSlice": "Generate the Master Style Reference Sheet in Imagen/Whisk, finish #4 Hero Tank & #11 Adaptive Music stems, then polish #5 Enemy AI & #6 Bosses.",
+    "nextSlice": "Gather beta tester feedback from battle-tank-3d.pages.dev, add online 2-player co-op via Cloudflare Durable Objects WebSocket relay, then polish #5 Enemy AI & #11 Adaptive Music stems.",
     "verifyCommands": [
       "python3 -m http.server 8080",
       "ls -la \"assets/audio/sfx\""
@@ -89,10 +101,11 @@
         },
         {
           "id": "bosses",
-          "title": "#6 Bosses — Visuals, Multi-Phase Mechanics & Killcam (6/10)",
-          "status": "pending",
+          "title": "#6 Bosses — Military Unit to Combat Robot Transformations (8/10)",
+          "status": "in_progress",
           "owner": "Antigravity",
-          "priority": "P0"
+          "priority": "P0",
+          "notes": "5 distinct Military Unit -> Combat Robot archetypes (Artillery->Titan, MLRS->Scorpion, Gunship->Valkyrie, Rail-Destroyer->Samurai, EW Command->Omega) with unique weapons, behaviors & patterns."
         },
         {
           "id": "weapons-balance",
