@@ -441,3 +441,111 @@ export const ENEMY_SPECS = {
   convoy:   { name: 'LOOT CONVOY',  hp: 80,  dmg: 0,  speed: 1.95, fireCd: 99,   bulletSpeed: 0,   pts: 1200, color: [1.0, 0.84, 0.18],  hull: 'tankHullFast',  barrel: 'tankBarrel',       scale: 1.06, weak: ['cryo','mine','missile'],    resist: ['flame'] },
   boss:     { name: 'BOSS',         hp: 260, dmg: 24, speed: 0.98, fireCd: 1.85, bulletSpeed: 5.8, pts: 3000, color: [0.76, 0.16, 0.22], hull: 'tankHullHeavy', barrel: 'tankBarrelTwin',   scale: 1.46, weak: ['laser','tesla'],            resist: ['spread'] }
 };
+
+// ===== 4 Rotating Pure-Mayhem 29×17 Chaos Deathmatch Biomes (ZERO Spawn Bunkers!) =====
+export const DEATHMATCH_MAPS = [
+  {
+    name: 'SCRAPYARD FUEL PIT',
+    theme: 'fortress',
+    shapeName: 'CHAOS ARENA · BARREL MAYHEM',
+    grid: [
+      '.............................',
+      '......X...............X......',
+      '..........BB.....BB..........',
+      '.....F.......X.X.......F.....',
+      '.............................',
+      '....BB....X.......X....BB....',
+      '..........F.......F..........',
+      '.......X....B...B....X.......',
+      '....F.........+.........F....',
+      '.......X....B...B....X.......',
+      '..........F.......F..........',
+      '....BB....X.......X....BB....',
+      '.............................',
+      '.....F.......X.X.......F.....',
+      '..........BB.....BB..........',
+      '......X...............X......',
+      '.............................'
+    ]
+  },
+  {
+    name: 'ARCTIC DRIFT BASIN',
+    theme: 'arctic',
+    shapeName: 'CHAOS ARENA · ICE DRIFT',
+    grid: [
+      '.............................',
+      '.......II...........II.......',
+      '..........CC.....CC..........',
+      '....I......II.X.II......I....',
+      '..........I.......I..........',
+      '....II....I..F.F..I....II....',
+      '.......X..I.......I..X.......',
+      '..........I..III..I..........',
+      '....F.....I..I+I..I.....F....',
+      '..........I..III..I..........',
+      '.......X..I.......I..X.......',
+      '....II....I..F.F..I....II....',
+      '..........I.......I..........',
+      '....I......II.X.II......I....',
+      '..........CC.....CC..........',
+      '.......II...........II.......',
+      '.............................'
+    ]
+  },
+  {
+    name: 'VOLCANO CRUCIBLE',
+    theme: 'volcano',
+    shapeName: 'CHAOS ARENA · MAGMA VENTS',
+    grid: [
+      '.............................',
+      '......X...............X......',
+      '........CC.........CC........',
+      '............X...X............',
+      '.....B...............B.......',
+      '.........X..CC.CC..X.........',
+      '.....F...............F.......',
+      '........X...........X........',
+      '............C.+.C............',
+      '........X...........X........',
+      '.....F...............F.......',
+      '.........X..CC.CC..X.........',
+      '.....B...............B.......',
+      '............X...X............',
+      '........CC.........CC........',
+      '......X...............X......',
+      '.............................'
+    ]
+  },
+  {
+    name: 'CITADEL TESLA GRID',
+    theme: 'citadel',
+    shapeName: 'CHAOS ARENA · ELECTRIFIED WATER',
+    grid: [
+      '.............................',
+      '.............................',
+      '........SS.........SS........',
+      '......WWHWW.......WWHWW......',
+      '............F...F............',
+      '.....C....X.......X....C.....',
+      '..........W.......W..........',
+      '.......X..H.......H..X.......',
+      '..........W...+...W..........',
+      '.......X..H.......H..X.......',
+      '..........W.......W..........',
+      '.....C....X.......X....C.....',
+      '............F...F............',
+      '......WWHWW.......WWHWW......',
+      '........SS.........SS........',
+      '.............................',
+      '.............................'
+    ]
+  }
+];
+
+// ===== Co-op Random Mission Mutators ("Budget Directives") =====
+export const COOP_MUTATORS = [
+  { id: 'barrels',    icon: '🛢️', name: 'BARREL SURPLUS',  desc: '2× Explosive Fuel Barrels scattered across the arena!' },
+  { id: 'turbo_tax',  icon: '⚡', name: 'TURBO TAX CUT',   desc: 'Ability & Blink cooldowns recharge 30% faster!' },
+  { id: 'heavy_loot', icon: '💎', name: 'HEAVY APPROPRIATION', desc: 'Enemies & Bosses drop +50% extra Scrap & Cores!' },
+  { id: 'overclock',  icon: '🔋', name: 'OVERCLOCKED RAIL', desc: 'Secondary ammo regenerates 45% faster for the whole squad!' }
+];

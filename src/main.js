@@ -5,14 +5,14 @@ import { Renderer3D } from './renderer.js?v=47';
 import { registerAllModels } from './models.js?v=47';
 import { preloadCC0Models } from './gltf.js?v=38';
 import { SoundEngine, SOUND_PACKS, SFX_CATEGORIES } from './audio.js?v=50';
-import { STAGES, POWERUP_DEFS, ENEMY_SPECS, WEAPONS } from './levels.js?v=50';
-import { BattleCityGame } from './game.js?v=50';
+import { STAGES, POWERUP_DEFS, ENEMY_SPECS, WEAPONS } from './levels.js?v=51';
+import { BattleCityGame } from './game.js?v=51';
 import { KeybindManager, ACTIONS, GLOBAL_ACTIONS, formatKeyCode } from './keybinds.js?v=50';
 import { GarageManager, PAINT_JOBS, SPRAY_PATTERNS, TOPPERS, CHASSIS_KITS, TRACK_KITS, ARMOR_KITS, TURRET_KITS, BARREL_STYLES, UPGRADE_DEFS, BLINK_COST, MAX_BLINK_CHARGES } from './garage.js?v=45';
 import { getWeaponSvg } from './weaponIcons.js?v=39';
 import { MapEditor } from './editor.js?v=14';
 import { CAMPAIGN_MISSIONS, ProgressManager, formatTime } from './campaign.js?v=14';
-import { NetworkAdapter } from './net.js?v=49';
+import { NetworkAdapter } from './net.js?v=51';
 import { CHARACTERS, getPortraitSvg } from './characters.js?v=14';
 
 class InputManager {
@@ -197,13 +197,13 @@ class InputManager {
       if (pad2.buttons[1]?.pressed) dash = true;
       if (pad2.buttons[3]?.pressed) emp = true;
     }
-    if (this.net && this.net.role === 'host' && this.net.peers.length > 1) {
-      const ri = this.net.remoteInput;
-      if (ri && (ri.x || ri.z || ri.fire || ri.alt || ri.dash || ri.emp)) {
+    if (this.net && this.net.role === 'host' && this.net.playerCount > 1) {
+      const ri = (this.net.remoteInputs && this.net.remoteInputs[id]) || (id === 1 ? this.net.remoteInput : null);
+      if (ri && (ri.x || ri.z || ri.fire || ri.alt || ri.dash || ri.emp || ri.parry || ri.blink)) {
         return ri;
       }
     }
-    return { x: mx, z: mz, fire, alt, dash, emp, cycle: false };
+    return { x: mx, z: mz, fire, alt, dash, emp, parry: false, blink: false, power: false, cycle: false };
   }
 }
 
@@ -558,6 +558,36 @@ class UIController {
       this.el.bossWrap.classList.add('hidden');
     }
 
+    // Live Chaos Deathmatch Mini-Scoreboard Strip
+    const dmBar = document.getElementById('dm-live-bar');
+    if (dmBar) {
+      const isDm = game.gameMode === 'deathmatch' && game.mode === 'playing';
+      dmBar.classList.toggle('hidden', !isDm);
+      if (isDm) {
+        const tEl = document.getElementById('dm-timer');
+        if (tEl) {
+          tEl.textContent = `⏱ ${formatTime(game.dmTimer || 0)}`;
+          tEl.classList.toggle('overtime', !!game.dmOvertime);
+        }
+        const sorted = [...game.players].sort((a, b) => (b.dmScore || 0) - (a.dmScore || 0));
+        const topScore = sorted[0]?.dmScore || 0;
+        const pillsEl = document.getElementById('dm-pills');
+        if (pillsEl) {
+          const cols = ['#ffd166', '#38e8ff', '#4ade80', '#f472b6'];
+          pillsEl.innerHTML = game.players.map((pl, idx) => {
+            const isLead = topScore > 0 && (pl.dmScore || 0) === topScore;
+            const bty = (pl.streak || 0) >= 3 ? '👑' : '';
+            return `<span class="dm-pill${isLead ? ' leader' : ''}" style="border-color:${cols[idx % 4]}">${bty}${pl.name}: ${pl.dmScore || 0}</span>`;
+          }).join('');
+        }
+        const evEl = document.getElementById('dm-event-pill');
+        if (evEl) {
+          evEl.textContent = game.dmChaosLabel || '';
+          evEl.classList.toggle('hidden', !game.dmChaosLabel);
+        }
+      }
+    }
+
     // HQ pill
     if (!game.hqAlive) {
       this.el.hqStatus.className = 'hq-pill danger';
@@ -648,6 +678,58 @@ class UIController {
         slot.wrap.style.display = 'none';
       }
     }
+  }
+
+  renderScoreboard(game, isFinal = false, earnedScrap = 0, earnedCells = 0) {
+    const ov = document.getElementById('scoreboard-overlay');
+    const tbl = document.getElementById('sb-table');
+    const mvpsEl = document.getElementById('sb-mvps');
+    const rewEl = document.getElementById('sb-rewards');
+    const actEl = document.getElementById('sb-actions');
+    const kEl = document.getElementById('sb-kicker');
+    const tEl = document.getElementById('sb-title');
+    if (!ov || !tbl) return;
+
+    const sorted = [...game.players].sort((a, b) => (b.dmScore || 0) - (a.dmScore || 0));
+    if (kEl) kEl.textContent = isFinal ? 'MATCH COMPLETE · FINAL STANDINGS' : (game.gameMode === 'deathmatch' ? 'CHAOS DEATHMATCH · LIVE STANDINGS' : 'SQUAD PERFORMANCE · LIVE');
+    if (tEl) tEl.textContent = isFinal ? `🏆 WINNER: ${sorted[0]?.name || 'P1'}!` : 'MATCH SCOREBOARD';
+
+    tbl.innerHTML = `
+      <div class="sb-row hdr"><span>#</span><span>PLAYER</span><span>PVP</span><span>AI</span><span>DEATHS</span><span>SCORE</span></div>
+      ${sorted.map((p, i) => `
+        <div class="sb-row${i === 0 ? ' first' : ''}">
+          <span>${i === 0 ? '👑' : i + 1}</span>
+          <span>${p.name}${(p.streak || 0) >= 3 ? ' 🔥' : ''}</span>
+          <span>${p.pvpKills || 0}</span>
+          <span>${p.aiKills || 0}</span>
+          <span>${p.deaths || 0}</span>
+          <strong style="color:#ffd166">${p.dmScore || 0}</strong>
+        </div>
+      `).join('')}
+    `;
+
+    // Satirical End-of-Match MVP Awards!
+    const badges = [];
+    const topFlank = [...game.players].sort((a, b) => (b.flankCrits || 0) - (a.flankCrits || 0))[0];
+    if (topFlank && topFlank.flankCrits > 0) badges.push(`🎯 FLANK MASTER: ${topFlank.name} (${topFlank.flankCrits})`);
+    const topRev = [...game.players].sort((a, b) => (b.revives || 0) - (a.revives || 0))[0];
+    if (topRev && topRev.revives > 0) badges.push(`🚑 FIELD MEDIC: ${topRev.name} (${topRev.revives})`);
+    const topBoss = [...game.players].sort((a, b) => (b.bossKills || 0) - (a.bossKills || 0))[0];
+    if (topBoss && topBoss.bossKills > 0) badges.push(`👑 BOSS SLAYER: ${topBoss.name}`);
+    const topPvp = [...game.players].sort((a, b) => (b.pvpKills || 0) - (a.pvpKills || 0))[0];
+    if (topPvp && topPvp.pvpKills > 0) badges.push(`💣 CHAOS GREMLIN: ${topPvp.name} (${topPvp.pvpKills} PvP)`);
+    if (mvpsEl) mvpsEl.innerHTML = badges.map(b => `<span class="sb-mvp-badge">${b}</span>`).join('');
+
+    if (rewEl) {
+      rewEl.classList.toggle('hidden', !isFinal);
+      if (isFinal) rewEl.textContent = `⚙ HANGAR REWARDS EARNED: +${earnedScrap} SCRAP · +${earnedCells} CELLS`;
+    }
+    if (actEl) actEl.classList.toggle('hidden', !isFinal);
+    ov.classList.remove('hidden');
+  }
+
+  showDeathmatchEnd(game, earnedScrap, earnedCells) {
+    this.renderScoreboard(game, true, earnedScrap, earnedCells);
   }
 
   renderAimReticle(aim) {
@@ -750,30 +832,33 @@ function boot() {
     const show = pr.online && game.mode !== 'playing';
     coopBar.classList.toggle('hidden', !show);
     if (!pr.online) return;
-    const p1Act = pr.role === 'host' ? pr.localActivity : pr.remoteActivity;
-    const p2Act = pr.role === 'client' ? pr.localActivity : pr.remoteActivity;
-    const p1Rdy = pr.role === 'host' ? pr.localReady : pr.remoteReady;
-    const p2Rdy = pr.role === 'client' ? pr.localReady : pr.remoteReady;
-    if (coopP1Status) coopP1Status.innerHTML = `<strong>P1 (HOST)</strong> · ${p1Act} <span class="coop-rdy ${p1Rdy ? 'on' : ''}">${p1Rdy ? '✓ READY' : 'PREPARING'}</span>`;
-    if (coopP2Status) coopP2Status.innerHTML = `<strong>P2 (GUEST)</strong> · ${p2Act} <span class="coop-rdy ${p2Rdy ? 'on' : ''}">${p2Rdy ? '✓ READY' : 'PREPARING'}</span>`;
+    const list = pr.roster || [];
+    const statusListEl = coopBar.querySelector('.coop-status-list');
+    if (statusListEl) {
+      statusListEl.innerHTML = list.map(m =>
+        `<div class="coop-peer-line"><strong>${m.label}</strong> · ${m.activity || 'In Lobby'} <span class="coop-rdy ${m.ready ? 'on' : ''}">${m.ready ? '✓ READY' : 'PREPARING'}</span></div>`
+      ).join('');
+    }
     if (coopReadyBtn) {
       coopReadyBtn.textContent = pr.localReady ? '✓ READY! (WAITING...)' : '▶ PRESS READY';
       coopReadyBtn.classList.toggle('is-ready', !!pr.localReady);
     }
   };
-  net.onBothReady = (stageIdx) => {
+  net.onBothReady = (stageIdx, mode) => {
     if (net.role === 'host') {
-      const targetStage = game.mode === 'clear' ? (game.stageIndex + 1) % STAGES.length : (stageIdx || selectedStage);
-      net.startMatch(targetStage, 'campaign');
+      const m = mode || net.matchMode || 'campaign';
+      const targetStage = (m === 'campaign' && game.mode === 'clear') ? (game.stageIndex + 1) % STAGES.length : (stageIdx || selectedStage);
+      net.startMatch(targetStage, m);
     }
   };
-  net.onStartMatch = (stageIdx, mode) => {
+  net.onStartMatch = (stageIdx, mode, numP = 2) => {
     onlineOverlay.classList.add('hidden');
     document.getElementById('garage-overlay')?.classList.add('hidden');
+    document.getElementById('scoreboard-overlay')?.classList.add('hidden');
     game.hangarActive = false;
     coopBar?.classList.add('hidden');
     game.splitScreen = false;
-    game.startGame(2, stageIdx, mode);
+    game.startGame(Math.max(1, Math.min(4, numP || net.playerCount || 2)), stageIdx, mode || 'campaign');
   };
   net.onSnapshot = (snap) => {
     if (net.role === 'client') {
@@ -787,10 +872,18 @@ function boot() {
     onlineOverlay.classList.add('hidden');
     ui.setScreen('title');
   });
+  let lobbyMode = 'campaign';
+  document.querySelectorAll('[data-netmode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      lobbyMode = btn.dataset.netmode === 'deathmatch' ? 'deathmatch' : 'campaign';
+      document.querySelectorAll('[data-netmode]').forEach(b => b.classList.toggle('active', b === btn));
+      net.setMatchMode(lobbyMode);
+    });
+  });
   document.getElementById('btn-net-host').addEventListener('click', () => {
     audio.unlock();
     audio.playMenuConfirm();
-    net.createLobby(selectedStage);
+    net.createLobby(selectedStage, lobbyMode);
   });
   document.getElementById('btn-net-join').addEventListener('click', () => {
     audio.unlock();
@@ -806,13 +899,42 @@ function boot() {
   netStartBtn.addEventListener('click', () => {
     audio.unlock();
     audio.playMenuConfirm();
-    net.startMatch(selectedStage, 'campaign');
+    net.startMatch(selectedStage, lobbyMode);
   });
   coopReadyBtn?.addEventListener('click', () => {
     audio.unlock();
     audio.playMenuConfirm();
     const nextIdx = game.mode === 'clear' ? (game.stageIndex + 1) % STAGES.length : selectedStage;
     net.setReady(!net.localReady, nextIdx);
+  });
+
+  // Full Scoreboard Overlay Buttons (Rematch / Hangar / Title) + Hold TAB in-match to peek!
+  document.getElementById('btn-sb-rematch')?.addEventListener('click', () => {
+    document.getElementById('scoreboard-overlay')?.classList.add('hidden');
+    if (net.isOnlineCoop() && net.role === 'host') {
+      net.startMatch(0, 'deathmatch');
+    } else {
+      game.startGame(net.isOnlineCoop() ? net.playerCount : 1, 0, 'deathmatch');
+    }
+  });
+  document.getElementById('btn-sb-hangar')?.addEventListener('click', () => {
+    document.getElementById('scoreboard-overlay')?.classList.add('hidden');
+    openGarage('title');
+  });
+  document.getElementById('btn-sb-menu')?.addEventListener('click', () => {
+    document.getElementById('scoreboard-overlay')?.classList.add('hidden');
+    game.returnToTitle();
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Tab' && game.mode === 'playing') {
+      e.preventDefault();
+      ui.renderScoreboard(game, false);
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'Tab' && game.mode === 'playing') {
+      document.getElementById('scoreboard-overlay')?.classList.add('hidden');
+    }
   });
 
   // Global first-gesture audio auto-unlock so sound ALWAYS plays immediately!
@@ -1512,6 +1634,9 @@ function boot() {
     else if (action === 'survival') {
       game.splitScreen = false;
       game.startGame(1, selectedStage, 'survival');
+    } else if (action === 'deathmatch') {
+      game.splitScreen = false;
+      game.startGame(1, 0, 'deathmatch');
     } else if (action === '1p') {
       game.splitScreen = false;
       game.startGame(1, selectedStage, 'campaign');

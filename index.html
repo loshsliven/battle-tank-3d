@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="description" content="Defense Budget — Tactical toy-diorama tank defense with destructible fortresses, unhinged bosses, mouse-aimed turrets, and questionable municipal spending." />
   <title>DEFENSE BUDGET — Tactical Tank Satire</title>
-  <link rel="stylesheet" href="./styles.css?v=50" />
+  <link rel="stylesheet" href="./styles.css?v=51" />
 </head>
 <body>
   <div id="app">
@@ -125,6 +125,14 @@
         </div>
       </div>
 
+      <!-- Live Chaos Deathmatch Mini-Scoreboard Strip (Timer + 4 Color-Coded Player Pills + Event) -->
+      <div id="dm-live-bar" class="dm-live-bar hidden">
+        <span id="dm-timer" class="dm-timer">⏱ 03:00</span>
+        <div id="dm-pills" class="dm-pills"></div>
+        <span id="dm-event-pill" class="dm-event-pill hidden"></span>
+        <span class="dm-tab-hint">HOLD TAB · SCOREBOARD</span>
+      </div>
+
       <!-- Slim Bottom Edge Strip: Arsenal + Dash/EMP + HQ Status -->
       <div class="hud-bottom slim">
         <div class="bottom-left-stack">
@@ -224,6 +232,11 @@
             <span class="aaa-label">SURVIVAL</span>
             <span class="aaa-hint" id="aaa-surv-best">ENDLESS WAVES</span>
           </button>
+          <button class="nes-item aaa-btn" data-action="deathmatch" type="button">
+            <span class="aaa-bar"></span>
+            <span class="aaa-label">CHAOS DEATHMATCH</span>
+            <span class="aaa-hint">1–4P PVP + ROGUE AI</span>
+          </button>
           <button class="nes-item aaa-btn" data-action="2p" type="button">
             <span class="aaa-bar"></span>
             <span class="aaa-label">2P SPLIT-SCREEN</span>
@@ -231,8 +244,8 @@
           </button>
           <button class="nes-item aaa-btn" data-action="online" type="button">
             <span class="aaa-bar"></span>
-            <span class="aaa-label">ONLINE CO-OP</span>
-            <span class="aaa-hint">P2P RELAY LOBBY</span>
+            <span class="aaa-label">ONLINE 1–4P LOBBY</span>
+            <span class="aaa-hint">CO-OP &amp; DEATHMATCH</span>
           </button>
           <button class="nes-item aaa-btn" data-action="garage" type="button">
             <span class="aaa-bar"></span>
@@ -257,7 +270,7 @@
           <span id="pad-indicator" class="aaa-pill pad-off">🎮 NO PAD</span>
           <a class="aaa-pill" href="./assets.html" style="text-decoration:none;color:inherit;">📦 ASSETS</a>
           <span class="aaa-score">HI <strong id="nes-high-score">000000</strong></span>
-          <span class="aaa-pill" style="opacity:0.65;">v48</span>
+          <span class="aaa-pill" style="opacity:0.65;">v51</span>
         </div>
         <!-- Hidden legacy compat tags -->
         <span id="nes-p1-score" class="hidden">000000</span>
@@ -604,22 +617,26 @@
     <!-- In-Game 17×17 Map Editor Overlay -->
     <div id="editor-overlay" class="overlay hidden"></div>
 
-    <!-- Online Co-op Lobby (Steam P2P + Relay Architecture Prototype) -->
+    <!-- Online Co-op & Deathmatch Lobby (1–4P Cloudflare Durable Object Relay!) -->
     <div id="online-overlay" class="overlay hidden">
       <div class="help-card online-card dossier-panel">
         <div class="aar-hazard"></div>
         <div class="dossier-inner">
         <div class="help-header">
           <div>
-            <div class="eyebrow left">CLOUDFLARE DURABLE OBJECTS · LIVE ONLINE CO-OP</div>
-            <h2 class="help-title">ONLINE CO-OP LOBBY</h2>
+            <div class="eyebrow left">CLOUDFLARE DURABLE OBJECTS · 1–4P LIVE ONLINE</div>
+            <h2 class="help-title">ONLINE 1–4P LOBBY</h2>
           </div>
           <button id="btn-online-close" class="icon-btn close-btn" type="button">✕</button>
         </div>
-        <p class="online-desc">Play co-op online with a friend anywhere! Host creates a 4-letter code, Guest joins, both players can shop in the <strong>Hangar</strong> (seeing what each other is doing live), and press <strong>READY</strong> to deploy together!</p>
+        <p class="online-desc">Play <strong>1–4P Co-op Campaign</strong> (with Teammate Revives &amp; Directives) or <strong>1–4P Chaos Deathmatch</strong> (4 corners, zero bunkers, rogue AI &amp; Chaos Events)! Customize in Hangar and press <strong>READY</strong> together.</p>
+        <div class="online-mode-row" style="display:flex;gap:8px;margin-bottom:12px;">
+          <button type="button" class="fb-lang-btn active" id="btn-net-mode-coop" data-netmode="campaign">🛡 1–4P CO-OP CAMPAIGN</button>
+          <button type="button" class="fb-lang-btn" id="btn-net-mode-dm" data-netmode="deathmatch">🔥 1–4P CHAOS DEATHMATCH</button>
+        </div>
         <div class="online-grid">
           <div class="guide-box">
-            <div class="guide-head">HOST A MATCH</div>
+            <div class="guide-head">HOST A MATCH (UP TO 4P)</div>
             <button id="btn-net-host" class="btn-primary small" type="button">★ CREATE LOBBY</button>
             <div class="net-code-box hidden" id="net-host-code-wrap">
               <span>CODE:</span> <strong id="net-host-code">----</strong>
@@ -639,6 +656,26 @@
           </div>
         </div>
         <div class="net-peers" id="net-peers"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Full Scoreboard & Satirical MVP Awards Overlay (Hold TAB in-match OR shown at Deathmatch End!) -->
+    <div id="scoreboard-overlay" class="overlay hidden">
+      <div class="modal-card sb-card dossier-panel">
+        <div class="aar-hazard"></div>
+        <div class="dossier-inner">
+          <div class="eyebrow left" id="sb-kicker">CHAOS DEATHMATCH · LIVE STANDINGS</div>
+          <h2 class="fb-big-title" id="sb-title">MATCH SCOREBOARD</h2>
+          <div id="sb-table" class="sb-table"></div>
+          <div id="sb-mvps" class="sb-mvps"></div>
+          <div id="sb-rewards" class="sb-rewards hidden"></div>
+          <div id="sb-actions" class="modal-actions hidden" style="margin-top:16px;">
+            <button id="btn-sb-rematch" class="btn-primary" type="button">🔥 REMATCH (NEXT BIOME)</button>
+            <button id="btn-sb-hangar" class="btn-secondary" type="button">🛠 OPEN HANGAR</button>
+            <button id="btn-sb-feedback" class="btn-ghost js-open-feedback" type="button">💬 LEAVE FEEDBACK</button>
+            <button id="btn-sb-menu" class="btn-ghost" type="button">⌂ TITLE</button>
+          </div>
         </div>
       </div>
     </div>
@@ -715,6 +752,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=50"></script>
+  <script type="module" src="./src/main.js?v=51"></script>
 </body>
 </html>

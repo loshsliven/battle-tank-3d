@@ -1,16 +1,31 @@
-// Cloudflare Worker + Durable Object WebSocket Relay for Defense Budget Online Co-op
-// Routes /room/<CODE> to a per-lobby Durable Object that relays inputs, snapshots,
-// Hangar live status, and Ready checks between Host (P1) and Guest (P2).
+// Cloudflare Worker + Durable Object WebSocket Relay for Defense Budget (1–4P Co-op & Chaos Deathmatch!)
+// Routes /room/<CODE> to a per-lobby Durable Object supporting up to 4 players (slotId 0=HOST, 1..3=GUESTS).
 
 export class LobbyRoom {
   constructor(state) {
     this.state = state;
-    this.peers = new Set();
+    this.slots = new Map(); // slotId (0..3) -> WebSocket
+  }
+
+  _nextFreeSlot() {
+    for (let i = 0; i < 4; i++) {
+      if (!this.slots.has(i)) return i;
+    }
+    return -1;
+  }
+
+  _broadcast(data, exceptWs = null) {
+    const payload = typeof data === 'string' ? data : JSON.stringify(data);
+    for (const [, ws] of this.slots) {
+      if (ws !== exceptWs) {
+        try { ws.send(payload); } catch {}
+      }
+    }
   }
 
   async fetch(request) {
     if (request.headers.get('Upgrade') !== 'websocket') {
-      return new Response(JSON.stringify({ ok: true, peers: this.peers.size }), {
+      return new Response(JSON.stringify({ ok: true, players: this.slots.size, max: 4 }), {
         headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' }
       });
     }
@@ -18,26 +33,39 @@ export class LobbyRoom {
     const [client, server] = Object.values(pair);
     server.accept();
 
-    if (this.peers.size >= 2) {
-      server.send(JSON.stringify({ type: 'full' }));
-      server.close(1008, 'Room full');
+    const slot = this._nextFreeSlot();
+    if (slot < 0) {
+      server.send(JSON.stringify({ type: 'full', max: 4 }));
+      server.close(1008, 'Room full (4/4)');
       return new Response(null, { status: 101, webSocket: client });
     }
 
-    this.peers.add(server);
+    this.slots.set(slot, server);
+    // Tell this peer its assigned slot (0 = Host, 1..3 = Guest)
+    server.send(JSON.stringify({ type: 'slot', slot, count: this.slots.size }));
 
     server.addEventListener('message', (ev) => {
-      for (const peer of this.peers) {
-        if (peer !== server) {
-          try { peer.send(ev.data); } catch {}
+      try {
+        const msg = JSON.parse(ev.data);
+        msg.fromSlot = slot;
+        // Inputs go straight to Host (slot 0) for efficiency; everything else broadcasts to all peers!
+        if (msg.type === 'input') {
+          const hostWs = this.slots.get(0);
+          if (hostWs && hostWs !== server) {
+            try { hostWs.send(JSON.stringify(msg)); } catch {}
+          }
+        } else {
+          this._broadcast(msg, server);
         }
+      } catch {
+        this._broadcast(ev.data, server);
       }
     });
 
     const cleanup = () => {
-      this.peers.delete(server);
-      for (const peer of this.peers) {
-        try { peer.send(JSON.stringify({ type: 'leave' })); } catch {}
+      if (this.slots.get(slot) === server) {
+        this.slots.delete(slot);
+        this._broadcast({ type: 'leave', fromSlot: slot, count: this.slots.size });
       }
     };
 
@@ -52,7 +80,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/health') {
-      return new Response(JSON.stringify({ ok: true, service: 'battle-tank-coop-relay' }), {
+      return new Response(JSON.stringify({ ok: true, service: 'battle-tank-coop-relay', maxPlayers: 4 }), {
         headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' }
       });
     }
@@ -60,10 +88,9 @@ export default {
     if (m) {
       const code = m[1].toUpperCase();
       const id = env.LOBBY_ROOM.idFromName(code);
-      const stub = env.LOBBY_ROOM.get(id);
-      return stub.fetch(request);
+      return env.LOBBY_ROOM.get(id).fetch(request);
     }
-    return new Response('Defense Budget Co-op Relay — connect via /room/<CODE>', {
+    return new Response('Defense Budget 4P Relay — connect via /room/<CODE>', {
       status: 200,
       headers: { 'access-control-allow-origin': '*' }
     });
