@@ -6,12 +6,12 @@ import { registerAllModels } from './models.js?v=47';
 import { preloadCC0Models } from './gltf.js?v=38';
 import { SoundEngine, SOUND_PACKS, SFX_CATEGORIES } from './audio.js?v=50';
 import { STAGES, POWERUP_DEFS, ENEMY_SPECS, WEAPONS, DEATHMATCH_MAPS } from './levels.js?v=51';
-import { BattleCityGame } from './game.js?v=57';
+import { BattleCityGame } from './game.js?v=58';
 import { KeybindManager, ACTIONS, GLOBAL_ACTIONS, formatKeyCode } from './keybinds.js?v=50';
 import { GarageManager, PAINT_JOBS, SPRAY_PATTERNS, TOPPERS, CHASSIS_KITS, TRACK_KITS, ARMOR_KITS, TURRET_KITS, BARREL_STYLES, UPGRADE_DEFS, BLINK_COST, MAX_BLINK_CHARGES } from './garage.js?v=45';
 import { getWeaponSvg } from './weaponIcons.js?v=39';
 import { CAMPAIGN_MISSIONS, ProgressManager, formatTime } from './campaign.js?v=14';
-import { NetworkAdapter, PLAYER_COLORS, TANK_STYLES } from './net.js?v=57';
+import { NetworkAdapter, PLAYER_COLORS, TANK_STYLES } from './net.js?v=58';
 import { CHARACTERS, getPortraitSvg } from './characters.js?v=14';
 
 class InputManager {
@@ -735,6 +735,36 @@ class UIController {
     this.renderScoreboard(game, true, earnedScrap, earnedCells);
   }
 
+  syncCountdown(sec) {
+    const el = document.getElementById('match-countdown');
+    if (!el) return;
+    if (sec <= 0) {
+      el.classList.add('hidden');
+      return;
+    }
+    el.classList.remove('hidden');
+    el.textContent = sec > 1.6 ? '3' : sec > 0.9 ? '2' : sec > 0.35 ? '1' : 'FIGHT!';
+  }
+
+  pushKillFeed(killer, victim, icon = '⚔') {
+    const feed = document.getElementById('kill-feed');
+    if (!feed) return;
+    const row = document.createElement('div');
+    row.className = 'kf-row';
+    row.textContent = `${killer} ${icon} ${victim}`;
+    feed.prepend(row);
+    while (feed.children.length > 3) feed.lastChild.remove();
+    setTimeout(() => row.remove(), 4800);
+  }
+
+  flashDamageDir(dir) {
+    const el = document.getElementById('dmg-edge-flash');
+    if (!el) return;
+    el.className = `dmg-edge-flash ${dir}`;
+    clearTimeout(this._dmgDirTid);
+    this._dmgDirTid = setTimeout(() => { el.className = 'dmg-edge-flash'; }, 280);
+  }
+
   renderAimReticle(aim) {
     const layer = document.getElementById('aim-reticle-layer');
     if (!layer) return;
@@ -954,7 +984,56 @@ function boot() {
     coopBar?.classList.add('hidden');
     game.splitScreen = false;
     const count = Array.isArray(rosterList) && rosterList.length ? rosterList.length : net.playerCount;
-    game.startGame(count, stageIdx, mode || 'deathmatch', { roster: rosterList, localSlot: net.slotId, dmMapIdx });
+    document.getElementById('btn-sb-lobby')?.classList.toggle('hidden', !net.isInLobby());
+    game.startGame(count, stageIdx, mode || 'deathmatch', {
+      roster: rosterList,
+      localSlot: net.slotId,
+      dmMapIdx,
+      isClient: net.role === 'client'
+    });
+  };
+  net.onReturnLobby = () => {
+    document.getElementById('scoreboard-overlay')?.classList.add('hidden');
+    game.returnToTitle();
+    openMatchmakingLobby(net.matchMode);
+  };
+  net.onPeerDisconnect = (slotId, name) => {
+    if (game.mode === 'playing') game.handlePeerDisconnect(slotId, name);
+  };
+  net.onPingChange = (ms) => {
+    const el = document.getElementById('hud-ping');
+    if (!el) return;
+    if (ms === null || !net.isInLobby()) { el.classList.add('hidden'); return; }
+    el.classList.remove('hidden');
+    const dot = ms < 65 ? '🟢' : ms < 130 ? '🟡' : '🔴';
+    el.textContent = `${dot} ${ms}ms`;
+    el.style.color = ms < 65 ? '#4ade80' : ms < 130 ? '#facc15' : '#ff6b6b';
+  };
+  net.onDirectoryChange = (onlineTotal, rooms) => {
+    const pill = document.getElementById('online-count-pill');
+    if (pill) pill.textContent = `🟢 ${onlineTotal} ONLINE`;
+    const badge = document.getElementById('lobby-online-badge');
+    if (badge) badge.textContent = `🟢 ${onlineTotal} ONLINE`;
+    const listEl = document.getElementById('lobby-open-rooms');
+    if (!listEl) return;
+    if (!rooms || !rooms.length) {
+      listEl.innerHTML = `<div style="font-size:11px;color:#64748b;margin-top:4px;">No open rooms yet — click ★ HOST MATCH!</div>`;
+      return;
+    }
+    listEl.innerHTML = rooms.map(r => `
+      <div class="lobby-open-row">
+        <span><strong>${r.code}</strong> · ${r.hostName} · ${r.mode === 'deathmatch' ? '🔥 DM' : '🛡 CO-OP'} (${r.count}/${r.max})</span>
+        <button type="button" class="btn-secondary small" data-quickjoin="${r.code}" style="padding:2px 8px;font-size:10px;">JOIN</button>
+      </div>
+    `).join('');
+    listEl.querySelectorAll('[data-quickjoin]').forEach(btn => {
+      btn.onclick = () => {
+        audio.unlock(); audio.playMenuConfirm();
+        const nm = (lobbyNameInput?.value || '').trim() || 'PLAYER';
+        net.setLocalProfile({ name: nm });
+        net.joinLobby(btn.dataset.quickjoin, nm);
+      };
+    });
   };
   net.onSnapshot = (snap) => {
     if (net.role === 'client') {
@@ -999,6 +1078,31 @@ function boot() {
       if (netStatusEl) netStatusEl.textContent = `Copied room code "${net.lobbyCode}" to clipboard!`;
     }
   });
+  document.getElementById('btn-net-copy-link')?.addEventListener('click', () => {
+    if (net.lobbyCode) {
+      const inviteUrl = `${window.location.origin}${window.location.pathname}?join=${net.lobbyCode}`;
+      if (navigator.clipboard) navigator.clipboard.writeText(inviteUrl).catch(() => {});
+      if (netStatusEl) netStatusEl.textContent = `Copied 1-click invite link: ${inviteUrl}`;
+    }
+  });
+  document.getElementById('btn-sb-lobby')?.addEventListener('click', () => {
+    net.returnToLobby();
+  });
+
+  // Auto-open Join Lobby when arriving via 1-Click Invite Link (?join=ABCD)!
+  const urlJoinCode = new URLSearchParams(window.location.search).get('join');
+  if (urlJoinCode) {
+    const cleanJoin = urlJoinCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    if (cleanJoin) {
+      setTimeout(() => {
+        openMatchmakingLobby('deathmatch');
+        const joinIn = document.getElementById('net-join-input');
+        if (joinIn) joinIn.value = cleanJoin;
+        if (netStatusEl) netStatusEl.textContent = `Invite link detected for Room ${cleanJoin} — enter your name and click → JOIN!`;
+        lobbyNameInput?.focus();
+      }, 150);
+    }
+  }
   lobbyMapSelect?.addEventListener('change', (e) => {
     net.setMatchConfig(net.matchMode, Number(e.target.value) || 0);
   });

@@ -1,7 +1,10 @@
 // Host-Authoritative 1–4 Player Online Matchmaking Adapter (Cloudflare Durable Object WebSocket Relay!)
 // Supports: Player Names, Cosmetic Tank Styles, Exclusive Color Locking, Host Map/Mode Picker, & All-Ready Gate!
 
-const RELAY_WS_BASE = 'wss://battle-tank-coop.loshkotel.workers.dev/room/';
+const RELAY_HOST = 'battle-tank-coop.loshkotel.workers.dev';
+const RELAY_WS_BASE = `wss://${RELAY_HOST}/room/`;
+const RELAY_PRESENCE_WS = `wss://${RELAY_HOST}/presence`;
+const RELAY_REGISTER_URL = `https://${RELAY_HOST}/register`;
 
 export const PLAYER_COLORS = [
   { id: 'gold',    name: 'GOLD',    hex: '#ffd166', rgb: [1.0, 0.80, 0.22], trim: [0.85, 0.56, 0.08] },
@@ -42,10 +45,69 @@ export class NetworkAdapter {
     this.localActivity = 'In Lobby';
     this.localReady = false;
     this.lastSnapshot = null;
+    this.pingMs = null;
+    this._pingTimer = null;
+    this.presenceWs = null;
+    this.onlineTotal = 1;
+    this.openRooms = [];
     this.onStatusChange = null;
     this.onStartMatch = null;
+    this.onReturnLobby = null;
     this.onSnapshot = null;
     this.onPresenceChange = null;
+    this.onDirectoryChange = null;
+    this.onPingChange = null;
+    this.onPeerDisconnect = null;
+    this.connectPresence();
+  }
+
+  connectPresence() {
+    if (this.presenceWs) return;
+    try {
+      const ws = new WebSocket(RELAY_PRESENCE_WS);
+      this.presenceWs = ws;
+      ws.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === 'directory') {
+            this.onlineTotal = Math.max(1, Number(msg.online) || 1);
+            this.openRooms = Array.isArray(msg.rooms) ? msg.rooms : [];
+            if (this.onDirectoryChange) this.onDirectoryChange(this.onlineTotal, this.openRooms);
+          }
+        } catch {}
+      };
+      ws.onclose = () => {
+        this.presenceWs = null;
+        setTimeout(() => this.connectPresence(), 5000);
+      };
+    } catch {}
+  }
+
+  _registerRoom(remove = false, mapName = '') {
+    if (this.role !== 'host' || !this.lobbyCode) return;
+    fetch(RELAY_REGISTER_URL, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        code: this.lobbyCode,
+        hostName: this.localName,
+        mode: this.matchMode,
+        mapName: mapName || (this.matchMode === 'deathmatch' ? `DM Map ${this.dmMapIdx + 1}` : `OP-${this.stageIdx + 1}`),
+        count: remove ? 0 : this.playerCount,
+        remove
+      })
+    }).catch(() => {});
+  }
+
+  returnToLobby() {
+    if (this.role === 'host') {
+      for (const p of Object.values(this.roster)) p.ready = false;
+      this.localReady = false;
+      this._send({ type: 'return_lobby' });
+      this._broadcastRoster();
+      this._registerRoom(false);
+    }
+    if (this.onReturnLobby) this.onReturnLobby();
   }
 
   get peers() {
@@ -144,7 +206,8 @@ export class NetworkAdapter {
       0: { slot: 0, name: this.localName, color: this.localColor, tank: this.localTank, activity: 'In Lobby', ready: false }
     };
     this._openSocket(this.lobbyCode);
-    this._emitStatus(`Room ${this.lobbyCode} created! Share the code so players can join.`);
+    this._registerRoom(false);
+    this._emitStatus(`Room ${this.lobbyCode} created! Share the code or Invite Link.`);
     this._emitPresence();
     return this.lobbyCode;
   }
@@ -208,6 +271,10 @@ export class NetworkAdapter {
   }
 
   leave() {
+    if (this._pingTimer) { clearInterval(this._pingTimer); this._pingTimer = null; }
+    this._registerRoom(true);
+    this.pingMs = null;
+    if (this.onPingChange) this.onPingChange(null);
     if (this.ws) {
       try { this._send({ type: 'leave', slot: this.slotId }); this.ws.close(); } catch {}
       this.ws = null;
@@ -255,9 +322,18 @@ export class NetworkAdapter {
       ws.onopen = () => {
         if (this.role === 'host') {
           this._emitStatus(`Room ${code} LIVE · Waiting for players to join & ready up`);
+          this._registerRoom(false);
         } else {
           this._emitStatus(`Connected to Room ${code} · Syncing lobby...`);
         }
+        if (this._pingTimer) clearInterval(this._pingTimer);
+        this._pingTimer = setInterval(() => {
+          if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            this._send({ type: 'ping', t: Date.now() });
+            if (this.role === 'host') this._registerRoom(false);
+          }
+        }, 3000);
+        this._send({ type: 'ping', t: Date.now() });
         if (onOpenCb) onOpenCb();
       };
       ws.onmessage = (ev) => {
@@ -284,6 +360,16 @@ export class NetworkAdapter {
 
   _handleMessage(msg) {
     if (!msg || !msg.type) return;
+    if (msg.type === 'pong' && typeof msg.t === 'number') {
+      this.pingMs = Math.max(1, Math.min(999, Date.now() - msg.t));
+      if (this.onPingChange) this.onPingChange(this.pingMs);
+      return;
+    }
+    if (msg.type === 'return_lobby') {
+      this.localReady = false;
+      if (this.onReturnLobby) this.onReturnLobby();
+      return;
+    }
     if (msg.type === 'full') {
       this._emitStatus(`Room ${this.lobbyCode} is full (4/4).`);
       return;
@@ -297,10 +383,15 @@ export class NetworkAdapter {
     }
     if (msg.type === 'leave') {
       const sl = typeof msg.fromSlot === 'number' ? msg.fromSlot : msg.slot;
+      const departedName = this.roster[sl]?.name || `P${sl + 1}`;
       delete this.roster[sl];
       if (this.remoteInputs[sl]) this.remoteInputs[sl] = EMPTY_INPUT();
-      if (this.role === 'host') this._broadcastRoster();
-      this._emitStatus(`A player left Room ${this.lobbyCode} (${this.playerCount}/4).`);
+      if (this.role === 'host') {
+        this._broadcastRoster();
+        this._registerRoom(false);
+      }
+      if (this.onPeerDisconnect) this.onPeerDisconnect(sl, departedName);
+      this._emitStatus(`${departedName} left Room ${this.lobbyCode} (${this.playerCount}/4).`);
       this._emitPresence();
       return;
     }

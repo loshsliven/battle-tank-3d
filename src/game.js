@@ -2,7 +2,7 @@
 
 import { mat4, clamp, lerp, lerpAngle, randRange } from './math.js?v=14';
 import { GRID_W, GRID_H, STAGES, THEMES, ENEMY_SPECS, POWERUP_DEFS, POWERUP_IDS, WEAPONS, DEATHMATCH_MAPS, COOP_MUTATORS } from './levels.js?v=51';
-import { PLAYER_COLORS, TANK_STYLES } from './net.js?v=57';
+import { PLAYER_COLORS, TANK_STYLES } from './net.js?v=58';
 import { RADIO_BANTER, PROP_QUIPS, CHASSIS_KITS, TRACK_KITS, ARMOR_KITS, TURRET_KITS, BARREL_STYLES } from './garage.js?v=45';
 import { pickQuip } from './characters.js?v=14';
 
@@ -46,6 +46,8 @@ export class BattleCityGame {
     this.dmOvertime = false;
     this.activeMutator = null;
     this.localPlayerSlot = 0;
+    this.isRemoteClient = false;
+    this.countdownTimer = 0;
     this.lobbyRoster = null;
     this.weaponDrops = []; // { x, z, weaponIdx, amt, life, bob, color, name }
     this.customStage = null;
@@ -644,6 +646,8 @@ export class BattleCityGame {
     this.gameMode = mode;
     this.lobbyRoster = Array.isArray(opts.roster) ? opts.roster : null;
     this.localPlayerSlot = typeof opts.localSlot === 'number' ? opts.localSlot : 0;
+    this.isRemoteClient = !!opts.isClient;
+    this.countdownTimer = (mode === 'deathmatch' || (this.lobbyRoster && this.lobbyRoster.length >= 2)) ? 2.4 : 0;
     this.survivalWave = 1;
     this.survivalTime = 0;
     this.dmTimer = 180; // 3:00 Chaos Deathmatch timer!
@@ -1288,6 +1292,17 @@ export class BattleCityGame {
       return;
     }
 
+    // Crisp 3-2-1-FIGHT! synchronized match countdown before tanks can move
+    if (this.countdownTimer > 0) {
+      this.countdownTimer = Math.max(0, this.countdownTimer - camDt);
+      if (this.ui.syncCountdown) this.ui.syncCountdown(this.countdownTimer);
+      this._updateCamera(camDt, input);
+      this.ui.syncHud(this);
+      return;
+    } else if (this.ui.syncCountdown) {
+      this.ui.syncCountdown(0);
+    }
+
     // Interactive Aimed Teleport (Blink) — LIVE IN REAL TIME! Everyone keeps moving!
     // Reads blink confirm/cancel directly WITHOUT double-consuming movement/combat inputs!
     if (this.blinkAiming && this.blinkPlayer) {
@@ -1383,6 +1398,29 @@ export class BattleCityGame {
         this._spawnRing(sp.x, 0.08, sp.z, 1.3, [1, 0.55, 0.2], 0.4);
         this.spawnSparks.splice(i, 1);
       }
+    }
+
+    // Guest Client-Side Prediction: predict ONLY our own tank locally while Host snapshots drive world!
+    if (this.isRemoteClient) {
+      const me = this.players[this.localPlayerSlot];
+      if (me && me.alive) {
+        const c = input.getPlayerInput(0, 1);
+        const len = Math.hypot(c.x, c.z);
+        if (len > 0.05) {
+          const sp = 2.95 * (me.speedBonus || 1.0);
+          const nx = me.x + (c.x / len) * sp * dt;
+          const nz = me.z + (c.z / len) * sp * dt;
+          if (!this.isSolidForTank(nx, me.z, 0.32, false, me)) me.x = nx;
+          if (!this.isSolidForTank(me.x, nz, 0.32, false, me)) me.z = nz;
+          me.yaw = lerpAngle(me.yaw, Math.atan2(c.x, c.z), 1 - Math.exp(-12 * dt));
+        }
+      }
+      this._updateParticles(dt);
+      this._updateRings(dt);
+      this._updateFloatPops(dt);
+      this._updateCamera(camDt, input);
+      this.ui.syncHud(this);
+      return;
     }
 
     // Update entities
@@ -3909,6 +3947,9 @@ export class BattleCityGame {
 
     const label = this.combo > 1 ? `+${pts} ×${this.combo}` : `+${pts}`;
     this._addFloatPop(e.x, 0.95, e.z, label, e.bonus ? '#fff176' : '#ffd166', this.combo > 2 ? 20 : 16);
+    if (owner && this.ui.pushKillFeed && (e.type === 'boss' || this.gameMode === 'deathmatch')) {
+      this.ui.pushKillFeed(owner.name || 'P1', e.type === 'boss' ? `👑 ${e.bossName}` : (e.spec?.name || 'AI'), e.type === 'boss' ? '💥' : '🎯');
+    }
     if (this.combo >= 3) this._sayQuip('combo');
 
     if (e.type === 'convoy') {
@@ -4082,6 +4123,12 @@ export class BattleCityGame {
     // True granular HP damage — every enemy & weapon deals specific numeric damage!
     const dmg = Math.max(1, Math.round(dmgAmount));
     p.hp = Math.max(0, p.hp - dmg);
+    // Directional Red Edge Damage Flash for local player!
+    if (p.id === (this.localPlayerSlot || 0) && attacker && typeof attacker.x === 'number' && this.ui.flashDamageDir) {
+      const ddx = attacker.x - p.x, ddz = attacker.z - p.z;
+      const dir = Math.abs(ddx) > Math.abs(ddz) ? (ddx > 0 ? 'right' : 'left') : (ddz > 0 ? 'bottom' : 'top');
+      this.ui.flashDamageDir(dir);
+    }
     if (p.hp > 0) {
       p.iframeTimer = 0.65;
       this.audio.playArmorHit();
@@ -4110,6 +4157,9 @@ export class BattleCityGame {
         // Modest Killstreak Bounty perk (capped at +15% dmg so it never unfairly snowballs!)
         attacker.dmgMult = 1.0 + Math.min(0.15, attacker.streak * 0.05);
         this._addFloatPop(p.x, 1.4, p.z, `${attacker.name} +${pts} PTS${hadBounty ? ' 👑 BOUNTY!' : ''}`, '#ffd166', 19);
+        if (this.ui.pushKillFeed) {
+          this.ui.pushKillFeed(attacker.name, p.name, hadBounty ? '👑' : '⚔');
+        }
       } else {
         p.dmScore = Math.max(0, (p.dmScore || 0) - 1);
       }
@@ -4806,7 +4856,16 @@ export class BattleCityGame {
       r.drawMesh('beacon', m, { color: [1, 0.72, 0.2], emissive: [1, 0.5, 0.1], alpha: 0.28, unlit: true, noCull: true });
     }
 
-    // Players (including Downed Co-op Hulls + Deathmatch Bounty Crowns!)
+    // Compute current Deathmatch #1 Leader so they ALWAYS wear a 3D Golden Crown!
+    let dmLeaderId = -1;
+    if (this.gameMode === 'deathmatch') {
+      let bestSc = 0;
+      for (const pl of this.players) {
+        if ((pl.dmScore || 0) > bestSc) { bestSc = pl.dmScore; dmLeaderId = pl.id; }
+      }
+    }
+
+    // Players (including Downed Co-op Hulls + Yellow Local Ring + #1 Leader 3D Crown!)
     for (const p of this.players) {
       if (!p.alive) {
         if (p.downedTimer > 0) {
@@ -4824,10 +4883,14 @@ export class BattleCityGame {
         mat4.compose(m, p.x, 0.06, p.z, 0, this.time * 1.8, 0, 1.24, 0.4, 1.24);
         r.drawMesh('ring', m, { color: [1.0, 0.92, 0.14], emissive: [0.95, 0.85, 0.10], unlit: true, castShadow: false });
       }
-      // Deathmatch Killstreak Bounty Golden Aura (streak >= 3)!
-      if (this.gameMode === 'deathmatch' && (p.streak || 0) >= 3) {
-        mat4.compose(m, p.x, 0.1, p.z, 0, this.time * 4.2, 0, 1.35, 0.5, 1.35);
+      // #1 Leader ALWAYS wears a floating 3D Golden Crown + Golden Focus Ring so rivals can hunt them!
+      if (this.gameMode === 'deathmatch' && (p.id === dmLeaderId || (p.streak || 0) >= 3)) {
+        mat4.compose(m, p.x, 0.1, p.z, 0, this.time * 4.2, 0, 1.42, 0.5, 1.42);
         r.drawMesh('ring', m, { color: [1.0, 0.84, 0.18], emissive: [1.0, 0.72, 0.1], unlit: true, castShadow: false });
+        if (p.id === dmLeaderId) {
+          mat4.compose(m, p.x, 0.72 + Math.sin(this.time * 5.0) * 0.08, p.z, 0, this.time * 2.8, 0, 1.35, 1.35, 1.35);
+          r.drawMesh('topperCrown', m, { color: [1.0, 0.88, 0.22], emissive: [0.65, 0.48, 0.05], shininess: 96, spec: 0.95 });
+        }
       }
       // Blink slightly during i-frames
       if (p.iframeTimer > 0 && Math.floor(this.time * 16) % 2 === 0) {
@@ -5288,6 +5351,15 @@ export class BattleCityGame {
     };
   }
 
+  handlePeerDisconnect(slotId, name) {
+    const p = this.players[slotId];
+    if (p && !p.isBot) {
+      p.isBot = true;
+      p.name = `${name || p.name} (BOT)`;
+      this.ui.showToast('⚠', `${name || 'PLAYER'} DISCONNECTED`, 'AI Bot taking over for 15s grace period!', '#facc15');
+    }
+  }
+
   applySnapshot(snap) {
     if (!snap) return;
     if (typeof snap.score === 'number') this.score = snap.score;
@@ -5298,10 +5370,14 @@ export class BattleCityGame {
       snap.players.forEach((sp, i) => {
         const p = this.players[i];
         if (!p) return;
-        p.x = lerp(p.x, sp.x, 0.55);
-        p.z = lerp(p.z, sp.z, 0.55);
-        p.yaw = sp.y;
-        if (typeof sp.ty === 'number') p.turretYaw = sp.ty;
+        const isMe = this.isRemoteClient && i === this.localPlayerSlot;
+        const distErr = Math.hypot(sp.x - p.x, sp.z - p.z);
+        // Gentle reconciliation on predicted local tank, snappy interpolation on remote tanks!
+        const alpha = isMe ? (distErr > 1.4 ? 0.65 : 0.22) : 0.55;
+        p.x = lerp(p.x, sp.x, alpha);
+        p.z = lerp(p.z, sp.z, alpha);
+        if (!isMe) p.yaw = sp.y;
+        if (typeof sp.ty === 'number' && !isMe) p.turretYaw = sp.ty;
         p.hp = sp.hp;
         if (sp.mhp) p.maxHp = sp.mhp;
         p.alive = !!sp.a;
@@ -5589,18 +5665,23 @@ export class BattleCityGame {
         });
       }
     }
-    // Floating crisp world-space HP bars + Player Nameplates above every player tank!
+    // Floating crisp world-space HP bars + Player Nameplates (with 👑 on #1 Leader!)
+    let topDmScore = 0;
+    if (this.gameMode === 'deathmatch') {
+      for (const pl of this.players) if ((pl.dmScore || 0) > topDmScore) topDmScore = pl.dmScore;
+    }
     for (const p of this.players) {
       if (!p.alive) continue;
-      if (mat4.project(this._proj, p.x, 1.38, p.z, this.renderer.vpMat, cw, ch)) {
-        const crown = (this.gameMode === 'deathmatch' && (p.streak || 0) >= 3) ? '👑 ' : '';
+      if (mat4.project(this._proj, p.x, 1.48, p.z, this.renderer.vpMat, cw, ch)) {
+        const isLeader = this.gameMode === 'deathmatch' && topDmScore > 0 && (p.dmScore || 0) === topDmScore;
+        const crown = isLeader ? '👑 ' : '';
         items.push({
           x: this._proj[0],
           y: this._proj[1],
           text: `${crown}${p.name || 'P' + (p.id + 1)}`,
-          color: p.colorHex || '#ffd166',
-          size: 12,
-          alpha: 0.95
+          color: isLeader ? '#ffd166' : (p.colorHex || '#ffd166'),
+          size: isLeader ? 13 : 12,
+          alpha: 0.96
         });
       }
       if (p.hp < p.maxHp && mat4.project(this._proj, p.x, 1.08, p.z, this.renderer.vpMat, cw, ch)) {
