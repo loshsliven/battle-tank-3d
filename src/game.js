@@ -348,15 +348,24 @@ export class BattleCityGame {
       this.players = [];
       const roster = Array.isArray(this.lobbyRoster) && this.lobbyRoster.length ? this.lobbyRoster : null;
       const humanCount = roster ? roster.length : clamp(this.numPlayers || 1, 1, 4);
-      const totalSlots = (this.dmBotFill || humanCount <= 1) ? 4 : humanCount;
+      const isTdm = this.dmVariant === 'tdm';
+      // In 2v2 Team DM, spawn ONLY real players (unless solo testing where 1v1/2v2 bots fill); Team Red on LEFT, Team Blue on RIGHT!
+      const totalSlots = isTdm
+        ? (humanCount >= 2 ? humanCount : 4)
+        : ((this.dmBotFill || humanCount <= 1) ? 4 : humanCount);
+      const TDM_LEFT = [[-12, -3], [-12, 3]];
+      const TDM_RIGHT = [[12, -3], [12, 3]];
       const usedCols = new Set((roster || []).map(r => r.color));
       for (let i = 0; i < totalSlots; i++) {
-        const [sx, sz] = DM_CORNERS[i % 4];
+        const teamId = isTdm ? (i % 2) : i;
+        const [sx, sz] = isTdm
+          ? (teamId === 0 ? TDM_LEFT[Math.floor(i / 2) % 2] : TDM_RIGHT[Math.floor(i / 2) % 2])
+          : DM_CORNERS[i % 4];
         const isBot = i >= humanCount;
         const prof = roster && roster[i] ? roster[i] : null;
         let colId = prof?.color;
-        if (this.dmVariant === 'tdm') {
-          colId = (i % 2 === 0) ? 'crimson' : 'cobalt';
+        if (isTdm) {
+          colId = (teamId === 0) ? 'crimson' : 'cobalt';
         } else if (!colId) {
           const free = PLAYER_COLORS.find(c => !usedCols.has(c.id)) || PLAYER_COLORS[i % PLAYER_COLORS.length];
           colId = free.id;
@@ -367,8 +376,8 @@ export class BattleCityGame {
           colorId: colId,
           tankStyle: prof?.tank || TANK_STYLES[i % TANK_STYLES.length].id
         });
-        p.teamId = this.dmVariant === 'tdm' ? (i % 2) : i;
-        p.yaw = Math.atan2(-sx, -sz);
+        p.teamId = teamId;
+        p.yaw = isTdm ? (teamId === 0 ? Math.PI * 0.5 : -Math.PI * 0.5) : Math.atan2(-sx, -sz);
         p.targetYaw = p.yaw;
         p.turretYaw = p.yaw;
         p.shieldTimer = 2.5;
@@ -666,8 +675,9 @@ export class BattleCityGame {
     this.gameMode = isPvpMode ? 'deathmatch' : mode;
     this.dmVariant = mode === 'tdm' ? 'tdm' : mode === 'koth' ? 'koth' : 'ffa';
     const settings = opts.settings || {};
-    this.dmAiCap = typeof settings.aiCap === 'number' ? clamp(settings.aiCap, 0, 6) : 3;
-    this.dmBotFill = settings.botFill !== undefined ? !!settings.botFill : true;
+    // In 2v2 Team DM, ZERO Rogue AI tanks — pure team vs team!
+    this.dmAiCap = this.dmVariant === 'tdm' ? 0 : (typeof settings.aiCap === 'number' ? clamp(settings.aiCap, 0, 6) : 3);
+    this.dmBotFill = this.dmVariant === 'tdm' ? false : (settings.botFill !== undefined ? !!settings.botFill : true);
     this.kothZone = { x: 0, z: 0, r: 2.8, timer: 35, tick: 0 };
     this.lobbyRoster = Array.isArray(opts.roster) ? opts.roster : null;
     this.localPlayerSlot = typeof opts.localSlot === 'number' ? opts.localSlot : 0;
@@ -702,8 +712,8 @@ export class BattleCityGame {
     this.mode = 'intro';
     this.introTimer = 2.2;
     if (this.camMode === 0) {
-      this.camPos = [0, 22.8, 0.25];
-      this.camTarget = [0, 0, 0];
+      this.camPos = [0, 24.6, 1.5];
+      this.camTarget = [0, 0, 0.35];
       this.camFov = 44;
     } else if (this.camMode === 1) {
       this.camPos = [0, 18.2, 11.8];
@@ -1787,18 +1797,26 @@ export class BattleCityGame {
         if (p.respawnTimer <= 0) {
           p.alive = true;
           if (this.gameMode === 'deathmatch') {
-            // Pick farthest open corner from rival players!
-            const corners = [[-12, -6], [12, -6], [-12, 6], [12, 6]];
-            let bestC = corners[p.id % 4], bestDist = -1;
-            for (const [cx, cz] of corners) {
-              let minD = 999;
-              for (const op of this.players) {
-                if (op !== p && op.alive) minD = Math.min(minD, Math.hypot(op.x - cx, op.z - cz));
+            if (this.dmVariant === 'tdm') {
+              // 2v2 Team DM: Team Red always respawns on LEFT side, Team Blue on RIGHT side!
+              const sideSpots = p.teamId === 0 ? [[-12, -3], [-12, 3]] : [[12, -3], [12, 3]];
+              const pick = sideSpots[Math.floor(Math.random() * sideSpots.length)];
+              p.x = pick[0]; p.z = pick[1];
+              p.yaw = p.teamId === 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+            } else {
+              // Pick farthest open corner from rival players!
+              const corners = [[-12, -6], [12, -6], [-12, 6], [12, 6]];
+              let bestC = corners[p.id % 4], bestDist = -1;
+              for (const [cx, cz] of corners) {
+                let minD = 999;
+                for (const op of this.players) {
+                  if (op !== p && op.alive) minD = Math.min(minD, Math.hypot(op.x - cx, op.z - cz));
+                }
+                if (minD > bestDist) { bestDist = minD; bestC = [cx, cz]; }
               }
-              if (minD > bestDist) { bestDist = minD; bestC = [cx, cz]; }
+              p.x = bestC[0]; p.z = bestC[1];
+              p.yaw = Math.atan2(-p.x, -p.z);
             }
-            p.x = bestC[0]; p.z = bestC[1];
-            p.yaw = Math.atan2(-p.x, -p.z);
             p.targetYaw = p.yaw;
             p.turretYaw = p.yaw;
             p.shieldTimer = 2.5;
@@ -2636,6 +2654,7 @@ export class BattleCityGame {
 
   _updateDynamicEvents(dt) {
     if (this.blackoutTimer > 0) this.blackoutTimer = Math.max(0, this.blackoutTimer - dt);
+    if (this.gameMode === 'deathmatch') return; // Deathmatch has its own dedicated events (no distracting Campaign convoy popups!)
     this.eventTimer -= dt;
     if (this.eventTimer > 0) return;
     this.eventTimer = randRange(18, 25);
@@ -2732,9 +2751,13 @@ export class BattleCityGame {
     const step = 0.22;
     const isMax = chargeFrac >= 0.92;
     const isUncharged = chargeFrac < 0.14;
-    const maxDist = isMax ? 20.0 : isUncharged ? 10.5 : 15.5;
+    // Pierces across the ENTIRE arena through walls, steel, enemies & rival players for multi-kills!
+    const maxDist = 32.0;
     let endX = sx, endZ = sz;
     const hitEnemies = new Set();
+    const hitPlayers = new Set();
+    const lDmg = isMax ? 165 : isUncharged ? 18 : Math.round(28 + chargeFrac * 115);
+    const beamHitPad = isMax ? 0.56 : 0.40;
 
     while (dist < maxDist) {
       dist += step;
@@ -2743,33 +2766,43 @@ export class BattleCityGame {
       endX = cx; endZ = cz;
       if (Math.abs(cx) > HALF_W || Math.abs(cz) > HALF_H) break;
 
-      // Destroy bricks (& steel only when charged >= 50%!)
+      // Pierce through EVERYTHING: shred bricks & concrete, pass straight through steel!
       const [sc, sr] = this.worldToSub(cx, cz);
       const cell = this.getSub(sc, sr);
-      if (cell === SUB_BRICK || (cell === SUB_STEEL && chargeFrac >= 0.5)) {
-        this.setSub(sc, sr, SUB_EMPTY);
+      if (cell === SUB_BRICK || cell === SUB_CONCRETE || (cell === SUB_STEEL && chargeFrac >= 0.5)) {
+        this._damageSubTile(sc, sr, 2, chargeFrac >= 0.5);
         this._spawnBlockDebris(cx, cz, cell === SUB_STEEL);
-      } else if (cell === SUB_STEEL) {
-        break;
       }
       // Hit barrels
       for (const b of this.barrels) {
-        if (b.alive && Math.hypot(cx - b.x, cz - b.z) < 0.42) {
+        if (b.alive && Math.hypot(cx - b.x, cz - b.z) < 0.48) {
           this._explodeBarrel(b, p);
         }
       }
-      // Charge-Scaled Rail Damage: 14 uncharged -> 165 MAX 3.5s Charge (HIGHEST DMG in game!)
-      const lDmg = isMax ? 165 : isUncharged ? 14 : Math.round(20 + chargeFrac * 105);
+      // Pierce ALL AI enemies along the beam!
       for (const e of this.enemies) {
-        if (e.alive && !hitEnemies.has(e) && Math.hypot(cx - e.x, cz - e.z) < e.radius + (isMax ? 0.38 : 0.22)) {
+        if (e.alive && !hitEnemies.has(e) && Math.hypot(cx - e.x, cz - e.z) < e.radius + beamHitPad) {
           hitEnemies.add(e);
           if (isMax) {
-            this._addFloatPop(e.x, 1.5, e.z, `MAX RAIL OBLITERATE! -${lDmg}`, '#ffd166', 19);
-            this._spawnRing(e.x, 0.35, e.z, 2.8, [1.0, 0.86, 0.25], 0.55);
-          } else if (isUncharged) {
-            this._addFloatPop(e.x, 1.25, e.z, `UNCHARGED -${lDmg}`, '#94a3b8', 13);
+            this._addFloatPop(e.x, 1.5, e.z, `MAX RAIL! -${lDmg}`, '#ffd166', 18);
+            this._spawnRing(e.x, 0.35, e.z, 2.6, p.color || [1.0, 0.86, 0.25], 0.5);
           }
           this._damageEnemy(e, lDmg, p, 'laser', sx, sz);
+        }
+      }
+      // Pierce ALL rival Players / Bots in Deathmatch (respecting 2v2 friendly fire)!
+      if (this.gameMode === 'deathmatch') {
+        for (const op of this.players) {
+          if (op === p || !op.alive || hitPlayers.has(op)) continue;
+          if (this.dmVariant === 'tdm' && op.teamId === p.teamId) continue;
+          if (Math.hypot(cx - op.x, cz - op.z) < 0.44 + beamHitPad) {
+            hitPlayers.add(op);
+            if (isMax) {
+              this._addFloatPop(op.x, 1.5, op.z, `MAX RAIL! -${lDmg}`, '#ffd166', 18);
+              this._spawnRing(op.x, 0.35, op.z, 2.4, p.color || [1.0, 0.86, 0.25], 0.5);
+            }
+            this._damagePlayer(op, lDmg, 'laser', p);
+          }
         }
       }
     }
@@ -3815,8 +3848,10 @@ export class BattleCityGame {
     p.empCharge = Math.min(1, p.empCharge + 0.35);
     this.audio.playPowerupPickup(id);
     this._spawnRing(pu.x, 0.25, pu.z, 2.2, def.rgb, 0.5);
-    this._addFloatPop(pu.x, 1.0, pu.z, `${def.icon} ${def.short}`, def.color, 18);
-    this.ui.showToast(def.icon, def.name, def.desc, def.color);
+    this._addFloatPop(pu.x, 1.0, pu.z, `${def.icon} ${def.short}`, def.color, 15);
+    if (this.gameMode !== 'deathmatch') {
+      this.ui.showToast(def.icon, def.name, def.desc, def.color);
+    }
 
     switch (id) {
       case 'health':
@@ -4182,6 +4217,7 @@ export class BattleCityGame {
   }
 
   _spawnSalvage(x, z, res, amt) {
+    if (this.gameMode === 'deathmatch') return; // Keep Deathmatch clean (no distracting Scrap/Gold popups!)
     this.salvage.push({ x, z, res, amt, life: 16, bob: randRange(0, Math.PI * 2) });
   }
 
@@ -4579,10 +4615,10 @@ export class BattleCityGame {
       wantTarget = [0, 0.2, 0.4];
       wantFov = 42;
     } else if (this.camMode === 0) {
-      // Full-screen overhead Top-Down view — clean margin above single-row bottom bar!
+      // Rock-steady overhead Top-Down view (camPos.z strictly SOUTH of camTarget.z so WASD never inverts & screen never rolls!)
       const aspect = (this.renderer.width || 1280) / Math.max(1, this.renderer.height || 720);
       const fit = Math.max(1.0, (GRID_W / GRID_H) / Math.max(0.85, aspect));
-      wantPos = [0, 24.4 * fit, 0.25];
+      wantPos = [0, 24.6 * fit, 1.5];
       wantTarget = [0, 0, 0.35];
       wantFov = 44;
     } else if (this.camMode === 2 && this.players[0] && this.players[0].alive) {
@@ -4614,9 +4650,9 @@ export class BattleCityGame {
     this.camTarget[2] = lerp(this.camTarget[2], wantTarget[2], s);
     this.camFov = lerp(this.camFov, wantFov, s);
 
-    // Subtle, controlled micro screen shake (half as jarring!)
-    const sx = Math.sin(this.time * 52) * this.shake * 0.24;
-    const sy = Math.cos(this.time * 61) * this.shake * 0.16;
+    // Subtle, controlled micro screen shake (disabled in Top-Down view so it never rolls or bounces!)
+    const sx = this.camMode === 0 ? 0 : Math.sin(this.time * 52) * this.shake * 0.24;
+    const sy = this.camMode === 0 ? 0 : Math.cos(this.time * 61) * this.shake * 0.16;
     this.renderer.setCamera(
       [this.camPos[0] + sx, this.camPos[1] + sy, this.camPos[2]],
       [this.camTarget[0] + sx * 0.35, this.camTarget[1], this.camTarget[2]],

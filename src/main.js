@@ -6,7 +6,7 @@ import { registerAllModels } from './models.js?v=47';
 import { preloadCC0Models } from './gltf.js?v=38';
 import { SoundEngine, SOUND_PACKS, SFX_CATEGORIES } from './audio.js?v=50';
 import { STAGES, POWERUP_DEFS, ENEMY_SPECS, WEAPONS, DEATHMATCH_MAPS } from './levels.js?v=61';
-import { BattleCityGame } from './game.js?v=61';
+import { BattleCityGame } from './game.js?v=62';
 import { KeybindManager, ACTIONS, GLOBAL_ACTIONS, formatKeyCode } from './keybinds.js?v=50';
 import { GarageManager, PAINT_JOBS, SPRAY_PATTERNS, TOPPERS, CHASSIS_KITS, TRACK_KITS, ARMOR_KITS, TURRET_KITS, BARREL_STYLES, UPGRADE_DEFS, BLINK_COST, MAX_BLINK_CHARGES } from './garage.js?v=45';
 import { getWeaponSvg } from './weaponIcons.js?v=39';
@@ -737,10 +737,13 @@ class UIController {
     if (topPvp && topPvp.pvpKills > 0) badges.push(`💣 CHAOS GREMLIN: ${topPvp.name} (${topPvp.pvpKills} PvP)`);
     if (mvpsEl) mvpsEl.innerHTML = badges.map(b => `<span class="sb-mvp-badge">${b}</span>`).join('');
 
+    const isDmMode = game.gameMode === 'deathmatch';
     if (rewEl) {
-      rewEl.classList.toggle('hidden', !isFinal);
-      if (isFinal) rewEl.textContent = `⚙ HANGAR REWARDS EARNED: +${earnedScrap} SCRAP · +${earnedCells} CELLS`;
+      rewEl.classList.toggle('hidden', !isFinal || isDmMode);
+      if (isFinal && !isDmMode) rewEl.textContent = `⚙ HANGAR REWARDS EARNED: +${earnedScrap} SCRAP · +${earnedCells} CELLS`;
     }
+    const sbHangarBtn = document.getElementById('btn-sb-hangar');
+    if (sbHangarBtn) sbHangarBtn.classList.toggle('hidden', isDmMode);
     if (actEl) actEl.classList.toggle('hidden', !isFinal);
     ov.classList.remove('hidden');
   }
@@ -899,6 +902,14 @@ function boot() {
     lobbyGuestMap?.classList.toggle('hidden', isHost);
     const isPvp = pr.mode !== 'campaign';
     const mapIdx = isPvp ? (pr.dmMapIdx || 0) : (pr.stageIdx || 0);
+    // Hide Hangar button in Deathmatch / 2v2 / KOTH (Hangar is Campaign/Co-op only!)
+    document.getElementById('btn-net-hangar')?.classList.toggle('hidden', isPvp);
+    const modeSel = document.getElementById('net-mode-select');
+    if (modeSel && pr.mode) modeSel.value = pr.mode;
+    const isTdmOrCoop = pr.mode === 'tdm' || pr.mode === 'campaign';
+    document.getElementById('net-ai-select')?.classList.toggle('hidden', isTdmOrCoop);
+    document.getElementById('net-botfill-select')?.classList.toggle('hidden', isTdmOrCoop);
+    document.getElementById('net-time-select')?.classList.toggle('hidden', pr.mode === 'campaign');
     if (isHost) {
       populateMapSelect(pr.mode, mapIdx);
     } else if (lobbyGuestMap) {
@@ -928,10 +939,37 @@ function boot() {
       }).join('');
     }
 
-    // Cosmetic Tank Picker
+    // Cosmetic Tank Visual Preview SVG helper (shows exact silhouette painted in player's chosen color!)
+    const tankSvg = (id, hex, sz = 54) => {
+      if (id === 'fast') {
+        return `<svg width="${sz}" height="${sz}" viewBox="0 0 64 64"><rect x="10" y="14" width="10" height="38" rx="4" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/><rect x="44" y="14" width="10" height="38" rx="4" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/><polygon points="32,8 46,24 44,52 20,52 18,24" fill="${hex}" stroke="#0f172a" stroke-width="2"/><polygon points="32,18 40,34 32,42 24,34" fill="#0f172a" opacity="0.35"/><rect x="29" y="2" width="6" height="24" rx="2" fill="${hex}" stroke="#0f172a" stroke-width="1.5"/><circle cx="32" cy="34" r="8" fill="${hex}" stroke="#fff" stroke-width="1.6"/></svg>`;
+      }
+      if (id === 'heavy') {
+        return `<svg width="${sz}" height="${sz}" viewBox="0 0 64 64"><rect x="5" y="10" width="13" height="44" rx="3" fill="#1e293b" stroke="#94a3b8" stroke-width="1.8"/><rect x="46" y="10" width="13" height="44" rx="3" fill="#1e293b" stroke="#94a3b8" stroke-width="1.8"/><rect x="16" y="13" width="32" height="38" rx="5" fill="${hex}" stroke="#0f172a" stroke-width="2.2"/><rect x="25" y="2" width="5" height="22" rx="1.5" fill="${hex}" stroke="#0f172a" stroke-width="1.3"/><rect x="34" y="2" width="5" height="22" rx="1.5" fill="${hex}" stroke="#0f172a" stroke-width="1.3"/><rect x="21" y="21" width="22" height="22" rx="5" fill="${hex}" stroke="#fff" stroke-width="1.8"/></svg>`;
+      }
+      if (id === 'royal') {
+        return `<svg width="${sz}" height="${sz}" viewBox="0 0 64 64"><rect x="8" y="11" width="11" height="42" rx="4" fill="#1e293b" stroke="#ffd166" stroke-width="1.6"/><rect x="45" y="11" width="11" height="42" rx="4" fill="#1e293b" stroke="#ffd166" stroke-width="1.6"/><polygon points="22,12 42,12 47,20 47,46 42,52 22,52 17,46 17,20" fill="${hex}" stroke="#ffd166" stroke-width="2"/><rect x="28.5" y="1" width="7" height="24" rx="2" fill="#ffd166" stroke="#0f172a" stroke-width="1.4"/><polygon points="32,20 42,28 38,41 26,41 22,28" fill="${hex}" stroke="#ffd166" stroke-width="2"/></svg>`;
+      }
+      return `<svg width="${sz}" height="${sz}" viewBox="0 0 64 64"><rect x="9" y="12" width="10" height="40" rx="3" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/><rect x="45" y="12" width="10" height="40" rx="3" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/><rect x="18" y="14" width="28" height="36" rx="6" fill="${hex}" stroke="#0f172a" stroke-width="2"/><rect x="29" y="3" width="6" height="23" rx="2" fill="${hex}" stroke="#0f172a" stroke-width="1.5"/><circle cx="32" cy="33" r="10" fill="${hex}" stroke="#fff" stroke-width="1.7"/></svg>`;
+    };
+    const myColObj = PLAYER_COLORS.find(c => c.id === net.localColor) || PLAYER_COLORS[0];
+    const myTankObj = TANK_STYLES.find(t => t.id === net.localTank) || TANK_STYLES[0];
+    const prevEl = document.getElementById('lobby-tank-preview');
+    if (prevEl) {
+      prevEl.innerHTML = `
+        ${tankSvg(myTankObj.id, myColObj.hex, 58)}
+        <div>
+          <div style="font-size:13px;font-weight:900;color:${myColObj.hex};">${myTankObj.name.toUpperCase()} · ${myColObj.name}</div>
+          <div style="font-size:11px;color:#94a3b8;">${myTankObj.desc} · All weapons match ${myColObj.name}!</div>
+        </div>
+      `;
+    }
+    // Cosmetic Tank Picker with mini SVG silhouettes
     if (lobbyTankPicker) {
       lobbyTankPicker.innerHTML = TANK_STYLES.map(t => `
-        <button type="button" class="fb-tag-chip${net.localTank === t.id ? ' on' : ''}" data-ltank="${t.id}" title="${t.desc}">${t.name}</button>
+        <button type="button" class="fb-tag-chip${net.localTank === t.id ? ' on' : ''}" data-ltank="${t.id}" title="${t.desc}" style="display:inline-flex;align-items:center;gap:5px;">
+          ${tankSvg(t.id, myColObj.hex, 20)}<span>${t.name}</span>
+        </button>
       `).join('');
       lobbyTankPicker.querySelectorAll('[data-ltank]').forEach(b => {
         b.onclick = () => net.setLocalProfile({ tank: b.dataset.ltank });
@@ -1136,6 +1174,11 @@ function boot() {
       }, 150);
     }
   }
+  document.getElementById('net-mode-select')?.addEventListener('change', (e) => {
+    const m = e.target.value;
+    lobbyMode = ['deathmatch', 'tdm', 'koth', 'campaign'].includes(m) ? m : 'deathmatch';
+    net.setMatchConfig(lobbyMode, 0);
+  });
   lobbyMapSelect?.addEventListener('change', (e) => {
     net.setMatchConfig(net.matchMode, Number(e.target.value) || 0);
   });

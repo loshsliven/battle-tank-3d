@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="description" content="Defense Budget — Tactical toy-diorama tank defense with destructible fortresses, unhinged bosses, mouse-aimed turrets, and questionable municipal spending." />
   <title>DEFENSE BUDGET — Tactical Tank Satire</title>
-  <link rel="stylesheet" href="./styles.css?v=61" />
+  <link rel="stylesheet" href="./styles.css?v=62" />
 </head>
 <body>
   <div id="app">
@@ -261,7 +261,7 @@
           <span id="online-count-pill" class="aaa-pill" style="border-color:rgba(74,222,128,0.45);color:#4ade80;">🟢 1 ONLINE</span>
           <span id="pad-indicator" class="aaa-pill pad-off">🎮 NO PAD</span>
           <span class="aaa-score">HI <strong id="nes-high-score">000000</strong></span>
-          <span class="aaa-pill" style="opacity:0.65;">v61</span>
+          <span class="aaa-pill" style="opacity:0.65;">v62</span>
         </div>
         <!-- Hidden legacy compat tags -->
         <span id="nes-p1-score" class="hidden">000000</span>
@@ -660,8 +660,16 @@
               <button id="btn-net-copy-link" class="btn-secondary small" type="button">🔗 INVITE LINK</button>
             </div>
             <div class="lobby-map-box" id="lobby-host-controls">
-              <label for="net-map-select" style="font-size:10px;color:#94a3b8;font-weight:800;letter-spacing:0.08em;">LEVEL &amp; MATCH RULES (HOST)</label>
-              <select id="net-map-select" class="lobby-select"></select>
+              <label for="net-mode-select" style="font-size:10px;color:#94a3b8;font-weight:800;letter-spacing:0.08em;">MATCH TYPE, LEVEL &amp; RULES (HOST)</label>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:3px;">
+                <select id="net-mode-select" class="lobby-select" style="flex:1;min-width:150px;">
+                  <option value="deathmatch">🔥 DEATHMATCH (FFA)</option>
+                  <option value="tdm">⚔ 2v2 TEAM DM (PLAYERS ONLY)</option>
+                  <option value="koth">🏁 KING OF THE HILL</option>
+                  <option value="campaign">🛡 CO-OP CAMPAIGN</option>
+                </select>
+                <select id="net-map-select" class="lobby-select" style="flex:1;min-width:170px;"></select>
+              </div>
               <div style="display:flex;gap:5px;margin-top:5px;flex-wrap:wrap;">
                 <select id="net-time-select" class="lobby-select" style="font-size:11px;padding:3px 6px;" title="Match Timer">
                   <option value="120">⏱ 2:00</option>
@@ -691,6 +699,7 @@
 
             <div class="guide-box">
               <div class="guide-head">CUSTOMIZE YOUR TANK (COSMETIC)</div>
+              <div id="lobby-tank-preview" class="lobby-tank-preview"></div>
               <div style="font-size:10px;color:#94a3b8;font-weight:800;margin-bottom:5px;">TANK MODEL</div>
               <div id="lobby-tank-picker" class="lobby-chip-row"></div>
               <div style="font-size:10px;color:#94a3b8;font-weight:800;margin:10px 0 5px;">EXCLUSIVE COLOR (1 PER PLAYER)</div>
@@ -828,6 +837,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=61"></script>
+  <script type="module" src="./src/main.js?v=62"></script>
 </body>
 </html>
