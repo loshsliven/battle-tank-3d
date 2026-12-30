@@ -1271,28 +1271,7 @@ export class BattleCityGame {
         if (hit) {
           this.blinkTarget[0] = clamp(hit[0], -HALF_W + 0.65, HALF_W - 0.65);
           this.blinkTarget[1] = clamp(hit[1], -HALF_H + 0.65, HALF_H - 0.65);
-        // Deathmatch PvP: Player bullets hit rival Players!
-        if (this.gameMode === 'deathmatch' && b.alive) {
-          for (const op of this.players) {
-            if (!op.alive || op === b.owner) continue;
-            if (Math.hypot(b.x - op.x, b.z - op.z) < op.radius + 0.24) {
-              if (op.parryTimer > 0) {
-                b.owner = op;
-                b.vx = -b.vx * 1.45;
-                b.vz = -b.vz * 1.45;
-                b.dmg = Math.round((b.dmg || 20) * 1.8);
-                op.parryFlash = 0.45;
-                this.audio.playShieldPing(op.x, op.z);
-                this._addFloatPop(op.x, 1.2, op.z, 'PARRY! ×2', '#ffd166', 17);
-                break;
-              }
-              b.alive = false;
-              this._damagePlayer(op, b.dmg || 22, b.dmgType || 'shell', b.owner);
-              break;
-            }
-          }
         }
-        if (!b.alive) continue;
       } else {
         this.blinkTarget[0] = clamp(bp.x + Math.sin(bp.turretYaw) * 4.2, -HALF_W + 0.65, HALF_W - 0.65);
         this.blinkTarget[1] = clamp(bp.z + Math.cos(bp.turretYaw) * 4.2, -HALF_H + 0.65, HALF_H - 0.65);
@@ -1715,28 +1694,7 @@ export class BattleCityGame {
         if (p.ammoRegen[wi] >= w.regenSec) {
           p.ammoRegen[wi] = 0;
           p.ammo[wi]++;
-        // Deathmatch PvP: Player bullets hit rival Players!
-        if (this.gameMode === 'deathmatch' && b.alive) {
-          for (const op of this.players) {
-            if (!op.alive || op === b.owner) continue;
-            if (Math.hypot(b.x - op.x, b.z - op.z) < op.radius + 0.24) {
-              if (op.parryTimer > 0) {
-                b.owner = op;
-                b.vx = -b.vx * 1.45;
-                b.vz = -b.vz * 1.45;
-                b.dmg = Math.round((b.dmg || 20) * 1.8);
-                op.parryFlash = 0.45;
-                this.audio.playShieldPing(op.x, op.z);
-                this._addFloatPop(op.x, 1.2, op.z, 'PARRY! ×2', '#ffd166', 17);
-                break;
-              }
-              b.alive = false;
-              this._damagePlayer(op, b.dmg || 22, b.dmgType || 'shell', b.owner);
-              break;
-            }
-          }
         }
-        if (!b.alive) continue;
       } else {
         p.ammoRegen[wi] = 0;
       }
@@ -2407,28 +2365,7 @@ export class BattleCityGame {
             }
           }
           this.mines.splice(i, 1);
-        // Deathmatch PvP: Player bullets hit rival Players!
-        if (this.gameMode === 'deathmatch' && b.alive) {
-          for (const op of this.players) {
-            if (!op.alive || op === b.owner) continue;
-            if (Math.hypot(b.x - op.x, b.z - op.z) < op.radius + 0.24) {
-              if (op.parryTimer > 0) {
-                b.owner = op;
-                b.vx = -b.vx * 1.45;
-                b.vz = -b.vz * 1.45;
-                b.dmg = Math.round((b.dmg || 20) * 1.8);
-                op.parryFlash = 0.45;
-                this.audio.playShieldPing(op.x, op.z);
-                this._addFloatPop(op.x, 1.2, op.z, 'PARRY! ×2', '#ffd166', 17);
-                break;
-              }
-              b.alive = false;
-              this._damagePlayer(op, b.dmg || 22, b.dmgType || 'shell', b.owner);
-              break;
-            }
-          }
         }
-        if (!b.alive) continue;
       } else {
         const hit = this.players.find(p => p.alive && Math.hypot(p.x - mn.x, p.z - mn.z) < p.radius + 0.5);
         if (hit) {
@@ -3529,6 +3466,7 @@ export class BattleCityGame {
             if (b.missile) this._spawnExplosion(b.x, b.z, false);
             break;
           }
+        }
         // Deathmatch PvP: Player bullets hit rival Players!
         if (this.gameMode === 'deathmatch' && b.alive) {
           for (const op of this.players) {
