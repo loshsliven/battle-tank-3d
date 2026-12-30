@@ -5,8 +5,8 @@ import { Renderer3D } from './renderer.js?v=47';
 import { registerAllModels } from './models.js?v=47';
 import { preloadCC0Models } from './gltf.js?v=38';
 import { SoundEngine, SOUND_PACKS, SFX_CATEGORIES } from './audio.js?v=50';
-import { STAGES, POWERUP_DEFS, ENEMY_SPECS, WEAPONS, DEATHMATCH_MAPS } from './levels.js?v=51';
-import { BattleCityGame } from './game.js?v=59';
+import { STAGES, POWERUP_DEFS, ENEMY_SPECS, WEAPONS, DEATHMATCH_MAPS } from './levels.js?v=60';
+import { BattleCityGame } from './game.js?v=60';
 import { KeybindManager, ACTIONS, GLOBAL_ACTIONS, formatKeyCode } from './keybinds.js?v=50';
 import { GarageManager, PAINT_JOBS, SPRAY_PATTERNS, TOPPERS, CHASSIS_KITS, TRACK_KITS, ARMOR_KITS, TURRET_KITS, BARREL_STYLES, UPGRADE_DEFS, BLINK_COST, MAX_BLINK_CHARGES } from './garage.js?v=45';
 import { getWeaponSvg } from './weaponIcons.js?v=39';
@@ -444,7 +444,9 @@ class UIController {
       if (this.el.p1Hp) {
         const pct = Math.max(0, Math.min(100, (p1.hp / Math.max(1, p1.maxHp)) * 100));
         const col = pct > 60 ? '#4ade80' : (pct > 30 ? '#facc15' : '#ff4d4d');
-        this.el.p1Hp.innerHTML = `<div class="hud-hp-bar"><div class="hud-hp-fill" style="width:${pct}%;background:${col}"></div><span class="hud-hp-txt">${Math.round(p1.hp)}/${Math.round(p1.maxHp)}</span></div>`;
+        const arm = Math.round(p1.armor || 0);
+        const armHtml = arm > 0 ? `<span class="hud-armor-badge" title="Armor Plating absorbs damage before HP">🛡${arm}</span>` : '';
+        this.el.p1Hp.innerHTML = `<div class="hud-hp-bar"><div class="hud-hp-fill" style="width:${pct}%;background:${col}"></div><span class="hud-hp-txt">${Math.round(p1.hp)}/${Math.round(p1.maxHp)}</span></div>${armHtml}`;
       }
 
       const dCharges = p1.dashCharges !== undefined ? p1.dashCharges : 2;
@@ -488,23 +490,34 @@ class UIController {
           : `OP-${String(game.stageIndex + 1).padStart(2, '0')} · ${game.theme.name} · DEFEND EAGLE HQ`;
       }
 
-      // Update Secondary Arsenal Dock — strictly 4 equipped weapons only!
+      // Update Secondary Arsenal Dock — Clear LMB (Cannon) vs RMB (1–4 Special Weapons) visual distinction!
       const activeList = (game.garage && game.garage.data.loadout) || ['spread', 'laser', 'mortar', 'tesla'];
       const aSig = `${p1.weaponIdx}:${p1.ammo.join(',')}:${activeList.join('.')}`;
       if (aSig !== this.lastArsenalSig && this.el.arsenalDock) {
         this.lastArsenalSig = aSig;
+        const svgLmb = `<svg width="14" height="18" viewBox="0 0 14 18" fill="none"><rect x="1" y="1" width="12" height="16" rx="6" stroke="#94a3b8" stroke-width="1.4"/><path d="M1.5 7V6A4.5 4.5 0 0 1 6.5 1.5H7V7H1.5Z" fill="#ffd166"/><line x1="7" y1="1.5" x2="7" y2="7.5" stroke="#94a3b8" stroke-width="1.1"/><line x1="1.5" y1="7.5" x2="12.5" y2="7.5" stroke="#94a3b8" stroke-width="1.1"/></svg>`;
+        const svgRmb = `<svg width="14" height="18" viewBox="0 0 14 18" fill="none"><rect x="1" y="1" width="12" height="16" rx="6" stroke="#94a3b8" stroke-width="1.4"/><path d="M7 1.5H7.5A4.5 4.5 0 0 1 12.5 6V7H7V1.5Z" fill="#38e8ff"/><line x1="7" y1="1.5" x2="7" y2="7.5" stroke="#94a3b8" stroke-width="1.1"/><line x1="1.5" y1="7.5" x2="12.5" y2="7.5" stroke="#94a3b8" stroke-width="1.1"/></svg>`;
         this.el.arsenalDock.innerHTML = `
-          <div class="arsenal-hint">4-SLOT<span>ARSENAL</span></div>
-          ${WEAPONS.map((w, i) => ({ w, i })).filter(({ w }) => activeList.includes(w.id)).map(({ w, i }, pos) => `
-            <button class="weapon-slot${i === p1.weaponIdx ? ' active' : ''}" data-slot="${i}" style="--wc:${w.color}" title="${w.name} [${w.dmgLabel} · ${w.trait}]: ${w.desc}">
+          <div class="mouse-btn-badge lmb" title="Left-Click: Always fires your regular Main Cannon (Unlimited Ammo)">
+            ${svgLmb}<div>LMB<span>CANNON ∞</span></div>
+          </div>
+          <div class="mouse-btn-badge rmb" title="Right-Click: Fires your selected Special Weapon (press 1–4 or scroll to switch)">
+            ${svgRmb}<div>RMB<span>SPECIAL 1-4</span></div>
+          </div>
+          ${WEAPONS.map((w, i) => ({ w, i })).filter(({ w }) => activeList.includes(w.id)).map(({ w, i }, pos) => {
+            const ammoVal = p1.ammo[i] || 0;
+            const isSel = i === p1.weaponIdx;
+            const rmbTag = isSel ? `<span class="w-rmb-tag">${w.id === 'laser' ? 'HOLD RMB' : 'RMB'}</span>` : '';
+            return `
+            <button class="weapon-slot${isSel ? ' active' : ''}${ammoVal <= 0 ? ' empty' : ''}" data-slot="${i}" style="--wc:${w.color}" title="${w.name} [${w.dmgLabel} · ${w.trait}] — Select with ${pos + 1}, Fire with Right-Click: ${w.desc}">
               <span class="w-key">${pos + 1}</span>
-              <span class="w-icon">${getWeaponSvg(w.id, 22)}</span>
+              <span class="w-icon">${getWeaponSvg(w.id, 20)}</span>
               <span class="w-meta">
-                <span class="w-name">${w.name}</span>
-                <span class="w-ammo">${p1.ammo[i]}/${Math.round(w.maxAmmo * (p1.ammoRegenMult || 1))}</span>
+                <span class="w-name">${w.name} ${rmbTag}</span>
+                <span class="w-ammo">${ammoVal}/${Math.round(w.maxAmmo * (p1.ammoRegenMult || 1))}</span>
               </span>
-            </button>
-          `).join('')}
+            </button>`;
+          }).join('')}
         `;
         this.el.arsenalDock.querySelectorAll('.weapon-slot').forEach(btn => {
           btn.addEventListener('click', () => game.selectWeapon(0, Number(btn.dataset.slot)));
@@ -577,10 +590,10 @@ class UIController {
         const topScore = sorted[0]?.dmScore || 0;
         const pillsEl = document.getElementById('dm-pills');
         if (pillsEl) {
-          pillsEl.innerHTML = game.players.map((pl) => {
+          pillsEl.innerHTML = sorted.map((pl) => {
             const isLead = topScore > 0 && (pl.dmScore || 0) === topScore;
-            const bty = isLead ? '👑' : '';
-            return `<span class="dm-pill${isLead ? ' leader' : ''}" style="border-color:${pl.colorHex || '#ffd166'}">${bty}${pl.name}: ${pl.dmScore || 0}</span>`;
+            const bty = isLead ? '👑 ' : '';
+            return `<span class="dm-pill${isLead ? ' leader' : ''}" style="border-left-color:${pl.colorHex || '#ffd166'}"><span>${bty}${pl.name}</span><strong>${pl.dmScore || 0}</strong></span>`;
           }).join('');
         }
         const evEl = document.getElementById('dm-event-pill');

@@ -1,7 +1,7 @@
 // Core simulation & 3D scene rendering for Defense Budget
 
 import { mat4, clamp, lerp, lerpAngle, randRange } from './math.js?v=14';
-import { GRID_W, GRID_H, STAGES, THEMES, ENEMY_SPECS, POWERUP_DEFS, POWERUP_IDS, WEAPONS, DEATHMATCH_MAPS, COOP_MUTATORS } from './levels.js?v=51';
+import { GRID_W, GRID_H, STAGES, THEMES, ENEMY_SPECS, POWERUP_DEFS, POWERUP_IDS, WEAPONS, DEATHMATCH_MAPS, COOP_MUTATORS } from './levels.js?v=60';
 import { PLAYER_COLORS, TANK_STYLES } from './net.js?v=58';
 import { RADIO_BANTER, PROP_QUIPS, CHASSIS_KITS, TRACK_KITS, ARMOR_KITS, TURRET_KITS, BARREL_STYLES } from './garage.js?v=45';
 import { pickQuip } from './characters.js?v=14';
@@ -257,6 +257,7 @@ export class BattleCityGame {
     this.floorTiles = [];
     this.rampTiles = [];
     this.elevGrid = null;
+    this.brickLoot = new Map();
     // Parse 29×17 full-screen widescreen grid (flat arena, zero elevation, zero void cutouts!)
     for (let r = 0; r < GRID_H; r++) {
       const rowStr = spec.grid[r] || '.'.repeat(GRID_W);
@@ -276,6 +277,12 @@ export class BattleCityGame {
               this.subGrid[sIdx] = val;
               this.subHp[sIdx] = hpVal;
             }
+          }
+          // Seed hidden supply packages inside ~16% of destructible brick walls!
+          if (ch === 'B' && Math.random() < 0.16) {
+            const lr = Math.random();
+            const lootKind = lr < 0.36 ? 'health' : lr < 0.72 ? 'armor' : lr < 0.94 ? 'weapon' : 'powerup';
+            this.brickLoot.set(`${c},${r}`, lootKind);
           }
         } else if (ch === 'W') {
           this.waterTiles.push({ x: wx, z: wz, c, r });
@@ -469,6 +476,8 @@ export class BattleCityGame {
       tier: startTier,
       hp: startMaxHp,
       maxHp: startMaxHp,
+      armor: 0,
+      maxArmor: 80,
       speedBonus: (1 + ((u.engine || 1) - 1) * 0.08) * (gs.speedMult || 1),
       turnMult: gs.turnMult || 1,
       turretSpeed: gs.turretSpeed || 4.8,
@@ -929,6 +938,31 @@ export class BattleCityGame {
     }
     this.subGrid[idx] = SUB_EMPTY;
     this.subHp[idx] = 0;
+    // Check if this destroyed brick tile hid a supply package!
+    if (cell === SUB_BRICK && this.brickLoot && this.brickLoot.size > 0) {
+      const tc = Math.floor(sc / 2), tr = Math.floor(sr / 2);
+      const key = `${tc},${tr}`;
+      if (this.brickLoot.has(key)) {
+        const anyLeft = this.getSub(tc * 2, tr * 2) !== SUB_EMPTY
+          || this.getSub(tc * 2 + 1, tr * 2) !== SUB_EMPTY
+          || this.getSub(tc * 2, tr * 2 + 1) !== SUB_EMPTY
+          || this.getSub(tc * 2 + 1, tr * 2 + 1) !== SUB_EMPTY;
+        if (!anyLeft) {
+          const lootKind = this.brickLoot.get(key);
+          this.brickLoot.delete(key);
+          const lx = tc - CENTER_X, lz = tr - CENTER_Z;
+          this._spawnRing(lx, 0.2, lz, 1.45, [1.0, 0.85, 0.3], 0.45);
+          this._addFloatPop(lx, 1.0, lz, '📦 HIDDEN PACKAGE!', '#ffd166', 14);
+          if (lootKind === 'weapon') {
+            this._spawnWeaponParcel(lx, lz, Math.random() < 0.25);
+          } else if (lootKind === 'health' || lootKind === 'armor') {
+            this._spawnPowerup(lootKind, lx, lz);
+          } else {
+            this._spawnPowerup(null, lx, lz);
+          }
+        }
+      }
+    }
     return true;
   }
 
@@ -1158,8 +1192,10 @@ export class BattleCityGame {
     if (this.powerups.length >= 4 && !forceId) return;
     let id = forceId;
     if (!id) {
-      // Weighted pool so fun action power-ups appear generously!
-      const pool = ['star', 'star', 'shield', 'triple', 'laser', 'missile', 'turbo', 'drone', 'hover', 'freeze', 'fortress', 'nuke', 'life'];
+      // Weighted pool with generous Health & Armor packages + action power-ups!
+      const pool = this.gameMode === 'deathmatch'
+        ? ['health', 'health', 'armor', 'armor', 'star', 'shield', 'triple', 'laser', 'missile', 'turbo', 'drone', 'hover', 'freeze']
+        : ['health', 'health', 'armor', 'armor', 'star', 'star', 'shield', 'triple', 'laser', 'missile', 'turbo', 'drone', 'hover', 'freeze', 'fortress', 'nuke', 'life'];
       id = pool[Math.floor(Math.random() * pool.length)];
     }
     let x = fx, z = fz;
@@ -2213,8 +2249,12 @@ export class BattleCityGame {
     const w = WEAPONS[idx];
     if (!w) return;
     if (p.ammo[idx] <= 0) {
-      // Friendly auto-fallback to primary cannon if secondary is recharging!
-      if (p.fireCd <= 0) this._firePlayerWeapon(p);
+      // Keep LMB (regular cannon) and RMB (special weapon 1–4) strictly distinct!
+      p.altCd = 0.45;
+      if (p.id === (this.localPlayerSlot || 0)) {
+        this.audio.playMenuMove();
+        this._addFloatPop(p.x, 1.1, p.z, `NO ${w.name} · FIND PARCEL`, '#94a3b8', 13);
+      }
       return;
     }
     p.ammo[idx]--;
@@ -3704,6 +3744,16 @@ export class BattleCityGame {
     this.ui.showToast(def.icon, def.name, def.desc, def.color);
 
     switch (id) {
+      case 'health':
+        p.hp = Math.min(p.maxHp, p.hp + 45);
+        this._spawnRing(p.x, 0.3, p.z, 1.7, [0.29, 0.90, 0.48], 0.45);
+        this._addFloatPop(p.x, 1.25, p.z, '+45 HP', '#4ade80', 18);
+        break;
+      case 'armor':
+        p.armor = Math.min(p.maxArmor || 80, (p.armor || 0) + 45);
+        this._spawnRing(p.x, 0.3, p.z, 1.7, [0.22, 0.74, 0.97], 0.45);
+        this._addFloatPop(p.x, 1.25, p.z, `+45 ARMOR (${Math.round(p.armor)})`, '#38bdf8', 18);
+        break;
       case 'star':
         p.tier = Math.min(4, p.tier + 1);
         p.maxHp = Math.max(p.maxHp, (p.tier >= 4 ? 5 : p.tier >= 3 ? 4 : 3) * 25 + 25);
@@ -4128,8 +4178,21 @@ export class BattleCityGame {
       p.stunTimer = Math.max(p.stunTimer || 0, 0.9);
       this._addFloatPop(p.x, 1.25, p.z, 'FROZEN! 0.9s', '#38e8ff', 15);
     }
-    // True granular HP damage — every enemy & weapon deals specific numeric damage!
-    const dmg = Math.max(1, Math.round(dmgAmount));
+    // True granular HP & Armor damage — Armor Plating absorbs incoming hits before Hull HP!
+    let dmg = Math.max(1, Math.round(dmgAmount));
+    if ((p.armor || 0) > 0) {
+      const absorbed = Math.min(p.armor, dmg);
+      p.armor = Math.max(0, p.armor - absorbed);
+      dmg -= absorbed;
+      this.audio.playShieldPing(p.x, p.z);
+      this._spawnRing(p.x, 0.42, p.z, 1.2, [0.22, 0.74, 0.97], 0.28);
+      this._addFloatPop(p.x, 1.22, p.z, `-${Math.round(absorbed)} 🛡`, '#38bdf8', 15);
+      if (dmg <= 0) {
+        p.iframeTimer = 0.45;
+        this.shake = Math.max(this.shake, 0.16);
+        return;
+      }
+    }
     p.hp = Math.max(0, p.hp - dmg);
     // Directional Red Edge Damage Flash for local player!
     if (p.id === (this.localPlayerSlot || 0) && attacker && typeof attacker.x === 'number' && this.ui.flashDamageDir) {

@@ -2,7 +2,7 @@
   "displayName": "DEFENSE BUDGET (battle-tank-3d)",
   "tagline": "800 billion for ONE tank — Steam-quality toy-diorama 3D tank defense",
   "status": "In Progress",
-  "phase": "Build ?v=59 · Fixed 24s Deathmatch/Survival Obstacle Regen Crash (setTileSubs) & Deathmatch HUD Cleanup",
+  "phase": "Build ?v=60 · Right-Side Leaderboard, LMB/RMB Weapon Clarity, Dense Brick Maps & Hidden Health/Armor Packages",
   "accentColor": "#f59e0b",
   "links": [
     {

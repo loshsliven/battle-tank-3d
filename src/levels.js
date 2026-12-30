@@ -7,6 +7,8 @@ export const GRID_H = 17;
 export const GRID_SIZE = GRID_H; // Legacy alias for vertical rows (17)
 
 export const POWERUP_DEFS = {
+  health:   { id: 'health',   name: 'HEALTH PACK',    short: '+45 HP',   icon: '✚',  color: '#4ade80', rgb: [0.29, 0.90, 0.48], dur: 0,  desc: 'Field medkit — restores +45 Hull HP immediately!' },
+  armor:    { id: 'armor',    name: 'ARMOR PACK',     short: '+45 ARMOR',icon: '🛡️', color: '#38bdf8', rgb: [0.22, 0.74, 0.97], dur: 0,  desc: 'Reactive Armor Plating (+45 Shield) — absorbs incoming damage before HP!' },
   star:     { id: 'star',     name: 'STAR UPGRADE',   short: 'UPGRADE',  icon: '⭐', color: '#ffd166', rgb: [1.0, 0.82, 0.4],  dur: 0,  desc: 'Visual tank upgrade (Lv1→4), +armor & cannon power' },
   shield:   { id: 'shield',   name: 'ENERGY SHIELD',  short: 'SHIELD',   icon: '🛡️', color: '#38e8ff', rgb: [0.22, 0.91, 1.0], dur: 12, desc: 'Invulnerable dome shield + restores 1 armor' },
   freeze:   { id: 'freeze',   name: 'TIME FREEZE',    short: 'FREEZE',   icon: '❄️', color: '#60a5fa', rgb: [0.38, 0.65, 1.0], dur: 4.5, desc: 'Briefly freezes enemies & shells (4.5s)' },
@@ -394,26 +396,26 @@ export const STAGES = [
   }
 ];
 
-// Expand all 10 stage grids into full-screen 29×17 widescreen arenas with spacious open flanks (zero elevation, zero void cutouts!)
+// Expand all 10 stage grids into full-screen 29×17 widescreen arenas with dense tactical brick/cover flanks!
 function expandGridToWidescreen(grid17, theme) {
-  const flankCover = theme === 'arctic' ? 'I' : theme === 'jungle' ? 'F' : theme === 'citadel' ? 'C' : 'B';
+  const flankCover = theme === 'arctic' ? 'C' : theme === 'jungle' ? 'F' : theme === 'citadel' ? 'C' : 'B';
   const leftWings = [
     '......',
-    '..BB..',
-    '......',
-    '.' + flankCover + '..X.',
-    '......',
-    '..FF..',
-    '......',
+    '.BBB..',
     '.B..B.',
-    '......',
-    '..X...',
-    '......',
-    '.' + flankCover + '..F.',
-    '......',
+    '.' + flankCover + 'BBX.',
+    '..B.B.',
+    '.FFBB.',
+    '.B..B.',
+    '.B.CB.',
+    '.BB.F.',
+    '.B.XB.',
+    '.B..B.',
+    '.' + flankCover + 'BBF.',
+    '..B.B.',
+    '.BBB..',
+    '.B..B.',
     '..BB..',
-    '......',
-    '......',
     '......'
   ];
   return grid17.map((row, r) => {
@@ -442,102 +444,102 @@ export const ENEMY_SPECS = {
   boss:     { name: 'BOSS',         hp: 260, dmg: 24, speed: 0.98, fireCd: 1.85, bulletSpeed: 5.8, pts: 3000, color: [0.76, 0.16, 0.22], hull: 'tankHullHeavy', barrel: 'tankBarrelTwin',   scale: 1.46, weak: ['laser','tesla'],            resist: ['spread'] }
 };
 
-// ===== 4 Rotating Pure-Mayhem 29×17 Chaos Deathmatch Biomes (ZERO Spawn Bunkers!) =====
+// ===== 4 Rotating Dense Tactical 29×17 Chaos Deathmatch Biomes (ZERO Spawn Bunkers, Heavy Destructible Cover!) =====
 export const DEATHMATCH_MAPS = [
   {
     name: 'SCRAPYARD FUEL PIT',
     theme: 'fortress',
-    shapeName: 'CHAOS ARENA · BARREL MAYHEM',
+    shapeName: 'CHAOS ARENA · BRICK LABYRINTH',
     grid: [
-      '.............................',
-      '......X...............X......',
-      '..........BB.....BB..........',
-      '.....F.......X.X.......F.....',
-      '.............................',
-      '....BB....X.......X....BB....',
-      '..........F.......F..........',
-      '.......X....B...B....X.......',
-      '....F.........+.........F....',
-      '.......X....B...B....X.......',
-      '..........F.......F..........',
-      '....BB....X.......X....BB....',
-      '.............................',
-      '.....F.......X.X.......F.....',
-      '..........BB.....BB..........',
-      '......X...............X......',
-      '.............................'
+      '.....B.................B.....',
+      '.....BX..BBB.....BBB..XB.....',
+      '.....B...B.C..B..C.B...B.....',
+      '.BBB.F...B...X.X...B...F.BBB.',
+      '...B.....BB.......BB.....B...',
+      '..BB.BB...X.BB.BB.X...BB.BB..',
+      '.....B....F.B...B.F....B.....',
+      '..CB...X..B..B.B..B..X...BC..',
+      '....F..B......+......B..F....',
+      '..CB...X..B..B.B..B..X...BC..',
+      '.....B....F.B...B.F....B.....',
+      '..BB.BB...X.BB.BB.X...BB.BB..',
+      '...B.....BB.......BB.....B...',
+      '.BBB.F...B...X.X...B...F.BBB.',
+      '.....B...B.C..B..C.B...B.....',
+      '.....BX..BBB.....BBB..XB.....',
+      '.....B.................B.....'
     ]
   },
   {
     name: 'ARCTIC DRIFT BASIN',
     theme: 'arctic',
-    shapeName: 'CHAOS ARENA · ICE DRIFT',
+    shapeName: 'CHAOS ARENA · FROZEN FORTRESS',
     grid: [
-      '.............................',
-      '.......II...........II.......',
-      '..........CC.....CC..........',
-      '....I......II.X.II......I....',
-      '..........I.......I..........',
-      '....II....I..F.F..I....II....',
-      '.......X..I.......I..X.......',
-      '..........I..III..I..........',
-      '....F.....I..I+I..I.....F....',
-      '..........I..III..I..........',
-      '.......X..I.......I..X.......',
-      '....II....I..F.F..I....II....',
-      '..........I.......I..........',
-      '....I......II.X.II......I....',
-      '..........CC.....CC..........',
-      '.......II...........II.......',
-      '.............................'
+      '.....B.................B.....',
+      '.....B.II..BB...BB..II.B.....',
+      '.....B...CCB..B..BCC...B.....',
+      '.BBB.I...B.II.X.II.B...I.BBB.',
+      '...B..BB..I..BBB..I..BB..B...',
+      '..BB.II...I.BF.FB.I...II.BB..',
+      '.....B.X..I.B...B.I..X.B.....',
+      '..CB..BB..I..III..I..BB..BC..',
+      '....F..B..I..I+I..I..B..F....',
+      '..CB..BB..I..III..I..BB..BC..',
+      '.....B.X..I.B...B.I..X.B.....',
+      '..BB.II...I.BF.FB.I...II.BB..',
+      '...B..BB..I..BBB..I..BB..B...',
+      '.BBB.I...B.II.X.II.B...I.BBB.',
+      '.....B...CCB..B..BCC...B.....',
+      '.....B.II..BB...BB..II.B.....',
+      '.....B.................B.....'
     ]
   },
   {
     name: 'VOLCANO CRUCIBLE',
     theme: 'volcano',
-    shapeName: 'CHAOS ARENA · MAGMA VENTS',
+    shapeName: 'CHAOS ARENA · OBSIDIAN RUINS',
     grid: [
-      '.............................',
-      '......X...............X......',
-      '........CC.........CC........',
-      '............X...X............',
-      '.....B...............B.......',
-      '.........X..CC.CC..X.........',
-      '.....F...............F.......',
-      '........X...........X........',
-      '............C.+.C............',
-      '........X...........X........',
-      '.....F...............F.......',
-      '.........X..CC.CC..X.........',
-      '.....B...............B.......',
-      '............X...X............',
-      '........CC.........CC........',
-      '......X...............X......',
-      '.............................'
+      '.....B.................B.....',
+      '.....BX..BBB.....BBB..XB.....',
+      '.....B..CCB..BBB..BCC..B.....',
+      '.BBB....B...X.B.X...B....BBB.',
+      '...B.BB..B.........B..BB.B...',
+      '..BB...B..X.CC.CC.X..B...BB..',
+      '.....F.B..B.......B..B.F.....',
+      '..CB..BX..B..B.B..B..XB..BC..',
+      '....F..B....C.+.C....B..F....',
+      '..CB..BX..B..B.B..B..XB..BC..',
+      '.....F.B..B.......B..B.F.....',
+      '..BB...B..X.CC.CC.X..B...BB..',
+      '...B.BB..B.........B..BB.B...',
+      '.BBB....B...X.B.X...B....BBB.',
+      '.....B..CCB..BBB..BCC..B.....',
+      '.....BX..BBB.....BBB..XB.....',
+      '.....B.................B.....'
     ]
   },
   {
     name: 'CITADEL TESLA GRID',
     theme: 'citadel',
-    shapeName: 'CHAOS ARENA · ELECTRIFIED WATER',
+    shapeName: 'CHAOS ARENA · IRON BUNKER',
     grid: [
-      '.............................',
-      '.............................',
-      '........SS.........SS........',
-      '......WWHWW.......WWHWW......',
-      '............F...F............',
-      '.....C....X.......X....C.....',
-      '..........W.......W..........',
-      '.......X..H.......H..X.......',
-      '..........W...+...W..........',
-      '.......X..H.......H..X.......',
-      '..........W.......W..........',
-      '.....C....X.......X....C.....',
-      '............F...F............',
-      '......WWHWW.......WWHWW......',
-      '........SS.........SS........',
-      '.............................',
-      '.............................'
+      '.....B.................B.....',
+      '.....B...BBB.....BBB...B.....',
+      '.....B..SSB..BBB..BSS..B.....',
+      '.BBB..WWHWW..B.B..WWHWW..BBB.',
+      '...B..B.....F.B.F.....B..B...',
+      '..BB.C.B..X..BBB..X..B.C.BB..',
+      '.....B....W.B...B.W....B.....',
+      '..CB..BX..H.......H..XB..BC..',
+      '....F..B..W...+...W..B..F....',
+      '..CB..BX..H.......H..XB..BC..',
+      '.....B....W.B...B.W....B.....',
+      '..BB.C.B..X..BBB..X..B.C.BB..',
+      '...B..B.....F.B.F.....B..B...',
+      '.BBB..WWHWW..B.B..WWHWW..BBB.',
+      '.....B..SSB..BBB..BSS..B.....',
+      '.....B...BBB.....BBB...B.....',
+      '.....B.................B.....'
     ]
   }
 ];
