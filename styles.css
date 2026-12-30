@@ -619,6 +619,9 @@ html, body {
 .icon-btn.feedback-hud-btn:hover {
   background: rgba(255, 200, 87, 0.34);
 }
+#feedback-overlay, #scoreboard-overlay {
+  z-index: 80;
+}
 .fb-card {
   width: min(660px, 95vw);
   max-height: 92vh;
