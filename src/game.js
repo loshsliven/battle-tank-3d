@@ -636,7 +636,7 @@ export class BattleCityGame {
       }
     }
     this._spawnRing(p.x, 0.25, p.z, 2.6, [0.22, 0.91, 1.0], 0.45);
-    this._addFloatPop(p.x, 1.15, p.z, 'BLINK! AMBUSH +50%', '#38e8ff', 15);
+    this._addLocalPop(p, p.x, 1.15, p.z, 'BLINK! AMBUSH +50%', '#38e8ff', 15);
     this.audio.playTeleport(p.x, p.z);
     this.flashColor = '#38e8ff';
     this.flashAlpha = 0.22;
@@ -989,7 +989,7 @@ export class BattleCityGame {
           this.brickLoot.delete(key);
           const lx = tc - CENTER_X, lz = tr - CENTER_Z;
           this._spawnRing(lx, 0.2, lz, 1.45, [1.0, 0.85, 0.3], 0.45);
-          this._addFloatPop(lx, 1.0, lz, '📦 HIDDEN PACKAGE!', '#ffd166', 14);
+          if (this.gameMode !== 'deathmatch') this._addFloatPop(lx, 1.0, lz, '📦 HIDDEN PACKAGE!', '#ffd166', 14);
           if (lootKind === 'weapon') {
             this._spawnWeaponParcel(lx, lz, Math.random() < 0.25);
           } else if (lootKind === 'health' || lootKind === 'armor') {
@@ -1622,7 +1622,7 @@ export class BattleCityGame {
             kz.tick -= 1.0;
             const h = holders[0];
             h.dmScore = (h.dmScore || 0) + (this.dmOvertime ? 2 : 1);
-            this._addFloatPop(h.x, 1.3, h.z, `+${this.dmOvertime ? 2 : 1} HILL`, '#4ade80', 13);
+            this._addLocalPop(h, h.x, 1.3, h.z, `+${this.dmOvertime ? 2 : 1} HILL`, '#4ade80', 13);
           }
         }
       }
@@ -1849,7 +1849,7 @@ export class BattleCityGame {
       const prevBlink = p.blinkCd;
       p.blinkCd = Math.max(0, p.blinkCd - dt);
       if (prevBlink > 0 && p.blinkCd === 0) {
-        this._addFloatPop(p.x, 1.1, p.z, 'BLINK READY!', '#38e8ff', 13);
+        this._addLocalPop(p, p.x, 1.1, p.z, 'BLINK READY!', '#38e8ff', 13);
       }
     }
     if (p.powerCd > 0) p.powerCd = Math.max(0, p.powerCd - dt);
@@ -1868,7 +1868,7 @@ export class BattleCityGame {
       if (p.dashRecharge >= p.dashRechargeDur) {
         p.dashRecharge = 0;
         p.dashCharges++;
-        this._addFloatPop(p.x, 1.05, p.z, 'DASH +1', '#38e8ff', 12);
+        this._addLocalPop(p, p.x, 1.05, p.z, 'DASH +1', '#38e8ff', 12);
       }
     } else {
       p.dashRecharge = 0;
@@ -1940,7 +1940,7 @@ export class BattleCityGame {
     // Aimed Teleport Blink trigger (T key) — rechargeable tactical power!
     if (ctrl.blink) {
       if ((p.blinkCd || 0) > 0) {
-        this._addFloatPop(p.x, 1.05, p.z, `BLINK ${Math.ceil(p.blinkCd)}s`, '#94a3b8', 13);
+        this._addLocalPop(p, p.x, 1.05, p.z, `BLINK ${Math.ceil(p.blinkCd)}s`, '#94a3b8', 13);
       } else {
         this.blinkAiming = true;
         this.blinkPlayer = p;
@@ -1965,7 +1965,7 @@ export class BattleCityGame {
       p.parryCd = 7.5;
       this.audio.playShieldPing(p.x, p.z);
       this._spawnRing(p.x, 0.35, p.z, 1.55, [0.22, 0.96, 1.0], 0.55);
-      this._addFloatPop(p.x, 1.05, p.z, 'PARRY STANCE!', '#38e8ff', 14);
+      this._addLocalPop(p, p.x, 1.05, p.z, 'PARRY STANCE!', '#38e8ff', 14);
     }
     // Tank Signature Superpower (G key — unique per tank hull in Roster!)
     if (p.id === 0 && ctrl.power && (p.powerCd || 0) <= 0) {
@@ -2111,9 +2111,9 @@ export class BattleCityGame {
         if (p.repairAccum >= 1.35) {
           p.repairAccum = 0;
           p.hp = Math.min(p.maxHp, p.hp + 25);
-          this._addFloatPop(p.x, 1.0, p.z, '+25 HP', '#4ade80', 16);
+          this._addLocalPop(p, p.x, 1.0, p.z, '+25 HP', '#4ade80', 15);
           this._spawnRing(p.x, 0.12, p.z, 1.25, [0.3, 0.95, 0.55], 0.35);
-          this.audio.playRepairPing();
+          if (this._isLocalPlayer(p)) this.audio.playRepairPing();
         }
       }
       if (Math.random() < 0.28) {
@@ -2920,7 +2920,7 @@ export class BattleCityGame {
             if (!this.isSolidForTank(jx, jz, e.radius, false, e)) {
               e.x = jx; e.z = jz;
               this._spawnRing(e.x, 0.2, e.z, 0.9, [1.0, 0.35, 0.45], 0.25);
-              this._addFloatPop(e.x, 1.0, e.z, 'EVADE!', '#fb7185', 12);
+              if (this.gameMode !== 'deathmatch') this._addFloatPop(e.x, 1.0, e.z, 'EVADE!', '#fb7185', 12);
               e.dodgeCd = 4.8;
             }
           }
@@ -2931,7 +2931,7 @@ export class BattleCityGame {
         e.overclocked = true;
         e.spec = { ...e.spec, speed: e.spec.speed * 1.32, fireCd: e.spec.fireCd * 0.78 };
         this._spawnRing(e.x, 0.25, e.z, 2.2, [1.0, 0.6, 0.2], 0.45);
-        this._addFloatPop(e.x, 1.1, e.z, 'OVERCLOCK!', '#fb923c', 13);
+        if (this.gameMode !== 'deathmatch') this._addFloatPop(e.x, 1.1, e.z, 'OVERCLOCK!', '#fb923c', 13);
       }
       // 3) Shieldbearer close-range bash pulse
       if (e.type === 'shielder') {
@@ -2941,7 +2941,7 @@ export class BattleCityGame {
           e.bashCd = 4.5;
           this._spawnRing(e.x, 0.25, e.z, 2.1, [0.22, 0.91, 1.0], 0.35);
           nearP.slowTimer = Math.max(nearP.slowTimer || 0, 1.8);
-          this._addFloatPop(e.x, 1.1, e.z, 'SHIELD BASH!', '#38e8ff', 13);
+          this._addLocalPop(nearP, e.x, 1.1, e.z, 'SHIELD BASH!', '#38e8ff', 13);
         }
       }
 
@@ -3848,21 +3848,22 @@ export class BattleCityGame {
     p.empCharge = Math.min(1, p.empCharge + 0.35);
     this.audio.playPowerupPickup(id);
     this._spawnRing(pu.x, 0.25, pu.z, 2.2, def.rgb, 0.5);
-    this._addFloatPop(pu.x, 1.0, pu.z, `${def.icon} ${def.short}`, def.color, 15);
-    if (this.gameMode !== 'deathmatch') {
-      this.ui.showToast(def.icon, def.name, def.desc, def.color);
+    // Only display pickup messages to the player who picked it up (never clutter screen with bot/rival pickups!)
+    if (this._isLocalPlayer(p)) {
+      if (id !== 'health' && id !== 'armor') this._addFloatPop(pu.x, 1.0, pu.z, `${def.icon} ${def.short}`, def.color, 15);
+      if (this.gameMode !== 'deathmatch') this.ui.showToast(def.icon, def.name, def.desc, def.color);
     }
 
     switch (id) {
       case 'health':
         p.hp = Math.min(p.maxHp, p.hp + 45);
         this._spawnRing(p.x, 0.3, p.z, 1.7, [0.29, 0.90, 0.48], 0.45);
-        this._addFloatPop(p.x, 1.25, p.z, '+45 HP', '#4ade80', 18);
+        this._addLocalPop(p, p.x, 1.25, p.z, '+45 HP', '#4ade80', 16);
         break;
       case 'armor':
         p.armor = Math.min(p.maxArmor || 80, (p.armor || 0) + 45);
         this._spawnRing(p.x, 0.3, p.z, 1.7, [0.22, 0.74, 0.97], 0.45);
-        this._addFloatPop(p.x, 1.25, p.z, `+45 ARMOR (${Math.round(p.armor)})`, '#38bdf8', 18);
+        this._addLocalPop(p, p.x, 1.25, p.z, `+45 ARMOR (${Math.round(p.armor)})`, '#38bdf8', 16);
         break;
       case 'star':
         p.tier = Math.min(4, p.tier + 1);
@@ -3871,7 +3872,7 @@ export class BattleCityGame {
         this.audio.playUpgradeFanfare(p.tier);
         this._sayQuip('upgrade');
         this._spawnRing(p.x, 0.3, p.z, 1.9, [1.0, 0.85, 0.25], 0.55);
-        this._addFloatPop(p.x, 1.3, p.z, `MARK ${p.tier} TANK!`, '#ffe082', 19);
+        this._addLocalPop(p, p.x, 1.3, p.z, `MARK ${p.tier} TANK!`, '#ffe082', 17);
         break;
       case 'shield':
         p.shieldTimer = Math.max(p.shieldTimer, def.dur);
@@ -3984,7 +3985,7 @@ export class BattleCityGame {
       if (dot > 0.42) {
         this.audio.playShieldPing(e.x, e.z);
         this._addSpark(e.x + Math.sin(e.yaw) * 0.55, 0.55, e.z + Math.cos(e.yaw) * 0.55, [0.35, 0.92, 1.0], 0.35);
-        this._addFloatPop(e.x, 1.0, e.z, 'BLOCKED!', '#60a5fa', 13);
+        this._addLocalPop(owner, e.x, 1.0, e.z, 'BLOCKED!', '#60a5fa', 13);
         return;
       }
     }
@@ -4057,17 +4058,22 @@ export class BattleCityGame {
     e.hitFlash = 1;
     const dmgTxt = `-${Math.round(finalDmg)}`;
     const ePopY = this.getElevAt(e.x, e.z);
-    if (comboPop) {
-      this._addFloatPop(e.x, ePopY + 1.25, e.z, `${comboPop} ${dmgTxt}`, '#38e8ff', 16);
-    } else if (highGround) {
-      this._addFloatPop(e.x, ePopY + 1.2, e.z, `HIGH +20% ${dmgTxt}`, '#fde047', 14);
-    } else if (isWeak) {
-      this._addFloatPop(e.x, ePopY + 1.1, e.z, `WEAK ${dmgTxt}`, '#ffc857', 14);
+    // Only show enemy damage/crit numbers when the LOCAL player dealt the hit!
+    if (this._isLocalPlayer(owner)) {
+      if (comboPop) {
+        this._addFloatPop(e.x, ePopY + 1.25, e.z, `${comboPop} ${dmgTxt}`, '#38e8ff', 15);
+      } else if (highGround) {
+        this._addFloatPop(e.x, ePopY + 1.2, e.z, `HIGH +20% ${dmgTxt}`, '#fde047', 14);
+      } else if (isWeak) {
+        this._addFloatPop(e.x, ePopY + 1.1, e.z, `WEAK ${dmgTxt}`, '#ffc857', 14);
+      } else if (isResist) {
+        this._addFloatPop(e.x, ePopY + 1.05, e.z, `RESIST ${dmgTxt}`, '#94a3b8', 12);
+        this.audio.playRicochet(e.x, e.z);
+      } else {
+        this._addFloatPop(e.x, ePopY + 1.05, e.z, dmgTxt, '#f8fafc', 13);
+      }
     } else if (isResist) {
-      this._addFloatPop(e.x, ePopY + 1.05, e.z, `RESIST ${dmgTxt}`, '#94a3b8', 12);
       this.audio.playRicochet(e.x, e.z);
-    } else {
-      this._addFloatPop(e.x, ePopY + 1.05, e.z, dmgTxt, '#f8fafc', 13);
     }
 
     if (e.hp > 0) {
@@ -4101,7 +4107,7 @@ export class BattleCityGame {
         const dmAdd = (e.type === 'boss' ? 8 : 1) * otMult;
         owner.dmScore = (owner.dmScore || 0) + dmAdd;
         owner.streak = (owner.streak || 0) + 1;
-        this._addFloatPop(e.x, 1.35, e.z, `+${dmAdd} PTS${this.dmOvertime ? ' (×2 OT!)' : ''}`, '#ffd166', 18);
+        this._addLocalPop(owner, e.x, 1.35, e.z, `+${dmAdd} PTS${this.dmOvertime ? ' (×2 OT!)' : ''}`, '#ffd166', 16);
       }
     }
 
@@ -4114,7 +4120,9 @@ export class BattleCityGame {
     this.hitstop = big ? 0.045 : 0.015;
 
     const label = this.combo > 1 ? `+${pts} ×${this.combo}` : `+${pts}`;
-    this._addFloatPop(e.x, 0.95, e.z, label, e.bonus ? '#fff176' : '#ffd166', this.combo > 2 ? 20 : 16);
+    if (this._isLocalPlayer(owner) && this.gameMode !== 'deathmatch') {
+      this._addFloatPop(e.x, 0.95, e.z, label, e.bonus ? '#fff176' : '#ffd166', this.combo > 2 ? 18 : 15);
+    }
     if (owner && this.ui.pushKillFeed && (e.type === 'boss' || this.gameMode === 'deathmatch')) {
       this.ui.pushKillFeed(owner.name || 'P1', e.type === 'boss' ? `👑 ${e.bossName}` : (e.spec?.name || 'AI'), e.type === 'boss' ? '💥' : '🎯');
     }
@@ -4206,9 +4214,11 @@ export class BattleCityGame {
           p.ammo[wd.weaponIdx] = Math.min(maxA, (p.ammo[wd.weaponIdx] || 0) + wd.amt);
           // Auto-equip if current weapon is empty
           if ((p.ammo[p.weaponIdx] || 0) <= 0) p.weaponIdx = wd.weaponIdx;
-          this.audio.playPowerupPickup();
-          this._spawnRing(wd.x, 0.2, wd.z, 1.4, wd.rgb, 0.4);
-          this._addFloatPop(wd.x, 1.15, wd.z, `+${wd.amt} ${wd.icon} ${wd.name} (${p.ammo[wd.weaponIdx]})`, wd.colorHex, 15);
+          if (this._isLocalPlayer(p)) {
+            this.audio.playPowerupPickup();
+            this._addFloatPop(wd.x, 1.15, wd.z, `+${wd.amt} ${wd.icon} ${wd.name} (${p.ammo[wd.weaponIdx]})`, wd.colorHex, 15);
+          }
+          this._spawnRing(wd.x, 0.2, wd.z, 1.2, wd.rgb, 0.35);
           this.weaponDrops.splice(i, 1);
           break;
         }
@@ -4257,7 +4267,7 @@ export class BattleCityGame {
     if (!p.alive) return;
     if (p.dashTimer > 0) {
       // Clean Dash dodge! Attack whiffs straight past!
-      this._addFloatPop(p.x, 1.15, p.z, 'EVADED!', '#38e8ff', 14);
+      this._addLocalPop(p, p.x, 1.15, p.z, 'EVADED!', '#38e8ff', 14);
       this._spawnRing(p.x, 0.4, p.z, 1.0, [0.22, 0.96, 1.0], 0.22);
       return;
     }
@@ -4306,7 +4316,9 @@ export class BattleCityGame {
       dmg -= absorbed;
       this.audio.playShieldPing(p.x, p.z);
       this._spawnRing(p.x, 0.42, p.z, 1.2, [0.22, 0.74, 0.97], 0.28);
-      this._addFloatPop(p.x, 1.22, p.z, `-${Math.round(absorbed)} 🛡`, '#38bdf8', 15);
+      if (this._isLocalPlayer(p) || this._isLocalPlayer(attacker)) {
+        this._addFloatPop(p.x, 1.22, p.z, `-${Math.round(absorbed)} 🛡`, '#38bdf8', 14);
+      }
       if (dmg <= 0) {
         p.iframeTimer = 0.45;
         this.shake = Math.max(this.shake, 0.16);
@@ -4325,7 +4337,9 @@ export class BattleCityGame {
       this.audio.playArmorHit();
       this._spawnRing(p.x, 0.4, p.z, 1.25, [1.0, 0.5, 0.2], 0.3);
       this._addSpark(p.x, 0.55, p.z, [1.0, 0.65, 0.25], 0.42);
-      this._addFloatPop(p.x, 1.05, p.z, `-${dmg} HP`, '#ff6b57', 16);
+      if (this._isLocalPlayer(p) || this._isLocalPlayer(attacker)) {
+        this._addFloatPop(p.x, 1.05, p.z, `-${dmg} HP`, '#ff6b57', 15);
+      }
       if (p.hp <= p.maxHp * 0.25) this._sayQuip('lowHp');
       this.shake = Math.max(this.shake, 0.28);
       this.flashColor = '#ff7849';
@@ -4356,9 +4370,9 @@ export class BattleCityGame {
           attacker.armor = Math.min(attacker.maxArmor || 80, (attacker.armor || 0) + 20);
           attacker.leaderBoostTimer = 6.0;
           this._spawnRing(attacker.x, 0.35, attacker.z, 2.0, [1.0, 0.88, 0.22], 0.55);
-          this._addFloatPop(attacker.x, 1.55, attacker.z, '👑 LEADER SLAIN! +HP/ARMOR/SPEED', '#ffd166', 17);
+          this._addLocalPop(attacker, attacker.x, 1.55, attacker.z, '👑 LEADER SLAIN! +POWER UP', '#ffd166', 16);
         }
-        this._addFloatPop(p.x, 1.4, p.z, `${attacker.name} +${pts} PTS${hadBounty ? ' 👑 BOUNTY!' : ''}`, '#ffd166', 19);
+        this._addLocalPop(attacker, p.x, 1.4, p.z, `+${pts} PTS${hadBounty ? ' 👑 BOUNTY!' : ''}`, '#ffd166', 17);
         if (this.ui.pushKillFeed) {
           this.ui.pushKillFeed(attacker.name, p.name, hadBounty ? '👑' : '⚔');
         }
@@ -4495,6 +4509,14 @@ export class BattleCityGame {
 
   _spawnRing(x, y, z, maxScale, color, dur = 0.4) {
     this.rings.push({ x, y, z, scale: 0.2, maxScale, color, life: dur, maxLife: dur });
+  }
+
+  _isLocalPlayer(p) {
+    return !!p && p.id === (this.localPlayerSlot || 0);
+  }
+
+  _addLocalPop(p, x, y, z, text, color, size = 15) {
+    if (this._isLocalPlayer(p)) this._addFloatPop(x, y, z, text, color, size);
   }
 
   _addFloatPop(x, y, z, text, color, size = 16) {
