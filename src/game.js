@@ -1,7 +1,7 @@
 // Core simulation & 3D scene rendering for Defense Budget
 
 import { mat4, clamp, lerp, lerpAngle, randRange } from './math.js?v=14';
-import { GRID_W, GRID_H, STAGES, THEMES, ENEMY_SPECS, POWERUP_DEFS, POWERUP_IDS, WEAPONS, DEATHMATCH_MAPS, COOP_MUTATORS } from './levels.js?v=61';
+import { GRID_W, GRID_H, STAGES, THEMES, ENEMY_SPECS, POWERUP_DEFS, POWERUP_IDS, WEAPONS, DEATHMATCH_MAPS, COOP_MUTATORS } from './levels.js?v=65';
 import { PLAYER_COLORS, TANK_STYLES } from './net.js?v=61';
 import { RADIO_BANTER, PROP_QUIPS, CHASSIS_KITS, TRACK_KITS, ARMOR_KITS, TURRET_KITS, BARREL_STYLES } from './garage.js?v=45';
 import { pickQuip } from './characters.js?v=14';
@@ -353,8 +353,8 @@ export class BattleCityGame {
       const totalSlots = isTdm
         ? (humanCount >= 2 ? humanCount : 4)
         : ((this.dmBotFill || humanCount <= 1) ? 4 : humanCount);
-      const TDM_LEFT = [[-12, -3], [-12, 3]];
-      const TDM_RIGHT = [[12, -3], [12, 3]];
+      const TDM_LEFT = [[-12, -4], [-12, 4]];
+      const TDM_RIGHT = [[12, -4], [12, 4]];
       const usedCols = new Set((roster || []).map(r => r.color));
       for (let i = 0; i < totalSlots; i++) {
         const teamId = isTdm ? (i % 2) : i;
@@ -593,15 +593,21 @@ export class BattleCityGame {
   cycleWeapon(playerIdx, dir = 1) {
     const p = this.players[playerIdx];
     if (!p) return;
+    // Armed-only smart cycling: skip empty 0/X slots so mouse wheel & Q flip ONLY through available weapons!
     for (let step = 1; step <= WEAPONS.length; step++) {
       const cand = (p.weaponIdx + dir * step + WEAPONS.length * 2) % WEAPONS.length;
-      if (this._isWeaponAllowed(cand)) {
+      if ((p.ammo[cand] || 0) > 0) {
         p.weaponIdx = cand;
         this.audio.playWeaponSwitch();
         this.ui.syncHud(this);
         return;
       }
     }
+    // Fallback if all 8 slots are empty
+    const cand = (p.weaponIdx + dir + WEAPONS.length * 2) % WEAPONS.length;
+    p.weaponIdx = cand;
+    this.audio.playWeaponSwitch();
+    this.ui.syncHud(this);
   }
 
   _executeBlink(p, tx, tz) {
@@ -1800,7 +1806,7 @@ export class BattleCityGame {
           if (this.gameMode === 'deathmatch') {
             if (this.dmVariant === 'tdm') {
               // 2v2 Team DM: Team Red always respawns on LEFT side, Team Blue on RIGHT side!
-              const sideSpots = p.teamId === 0 ? [[-12, -3], [-12, 3]] : [[12, -3], [12, 3]];
+              const sideSpots = p.teamId === 0 ? [[-12, -4], [-12, 4]] : [[12, -4], [12, 4]];
               const pick = sideSpots[Math.floor(Math.random() * sideSpots.length)];
               p.x = pick[0]; p.z = pick[1];
               p.yaw = p.teamId === 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
@@ -1890,6 +1896,20 @@ export class BattleCityGame {
     if (p.ambushTimer > 0) p.ambushTimer = Math.max(0, p.ambushTimer - dt);
     if (p.slowTimer > 0) p.slowTimer = Math.max(0, p.slowTimer - dt);
     if (p.jamTimer > 0) p.jamTimer = Math.max(0, p.jamTimer - dt);
+    if (p.chillTimer > 0) p.chillTimer = Math.max(0, p.chillTimer - dt);
+    if (p.shockTimer > 0) p.shockTimer = Math.max(0, p.shockTimer - dt);
+    // Burning DoT on players (6 dmg/sec for 3.5s + rising fire embers!)
+    if ((p.burnTimer || 0) > 0) {
+      p.burnTimer = Math.max(0, p.burnTimer - dt);
+      p.burnTick = (p.burnTick || 0) + dt;
+      if (Math.random() < dt * 7) {
+        this._addSpark(p.x + randRange(-0.28, 0.28), 0.55, p.z + randRange(-0.28, 0.28), [1.0, 0.45, 0.08], 0.24);
+      }
+      if (p.burnTick >= 0.5) {
+        p.burnTick -= 0.5;
+        this._damagePlayer(p, 3, 'burn', p.burnOwner || null);
+      }
+    }
     if (p.leaderBoostTimer > 0) p.leaderBoostTimer = Math.max(0, p.leaderBoostTimer - dt);
 
     // Ensure currently selected weapon is allowed by tactical loadout
@@ -1903,10 +1923,14 @@ export class BattleCityGame {
 
     let ctrl;
     if (p.isBot) {
-      // Smart Deathmatch AI Rival Tank Bot (hunts nearest rival player or rogue AI!)
+      // Smart Tactical Deathmatch Rival Bot:
+      // 1) Retreats to Health/Armor pack when < 45% HP
+      // 2) Hunts nearby Weapon Parcels
+      // 3) Hard Personal-Space Separation (< 3.4 tiles — NEVER hugs you!) + velocity shot-leading!
       let bestTgt = null, bestD = 999;
       for (const op of this.players) {
         if (op !== p && op.alive) {
+          if (this.dmVariant === 'tdm' && op.teamId === p.teamId) continue;
           const d = Math.hypot(op.x - p.x, op.z - p.z);
           if (d < bestD) { bestD = d; bestTgt = op; }
         }
@@ -1919,20 +1943,54 @@ export class BattleCityGame {
       }
       p.botDirTimer = (p.botDirTimer || 0) - dt;
       if (p.botDirTimer <= 0) {
-        p.botDirTimer = randRange(0.7, 1.5);
-        p.botStrafe = (Math.random() < 0.5 ? 1 : -1) * randRange(0.35, 1.0);
+        p.botDirTimer = randRange(0.9, 1.8);
+        p.botStrafe = (Math.random() < 0.5 ? 1 : -1) * randRange(0.6, 1.0);
       }
       let mx = 0, mz = 0, wantFire = false;
+      // Priority 1: Seek Health/Armor when wounded, or nearby Weapon Parcel!
+      let seekPickup = null;
+      if (p.hp < p.maxHp * 0.48) {
+        let pd = 9.0;
+        for (const pu of this.powerups) {
+          if (pu.id === 'health' || pu.id === 'armor' || pu.id === 'shield') {
+            const d = Math.hypot(pu.x - p.x, pu.z - p.z);
+            if (d < pd) { pd = d; seekPickup = pu; }
+          }
+        }
+      }
+      if (!seekPickup) {
+        let wdMin = 5.5;
+        for (const wd of this.weaponDrops) {
+          const d = Math.hypot(wd.x - p.x, wd.z - p.z);
+          if (d < wdMin) { wdMin = d; seekPickup = wd; }
+        }
+      }
       if (bestTgt) {
-        const dx = bestTgt.x - p.x, dz = bestTgt.z - p.z;
-        const dist = Math.hypot(dx, dz) || 1;
+        // Lead target slightly based on target velocity!
+        const leadX = bestTgt.x + (bestTgt.vx || 0) * 0.22;
+        const leadZ = bestTgt.z + (bestTgt.vz || 0) * 0.22;
+        const dx = leadX - p.x, dz = leadZ - p.z;
+        const dist = Math.hypot(bestTgt.x - p.x, bestTgt.z - p.z) || 1;
         const aimY = Math.atan2(dx, dz);
-        p.turretYaw = lerpAngle(p.turretYaw, aimY, 1 - Math.exp(-5.5 * dt));
-        p.aimX = bestTgt.x; p.aimZ = bestTgt.z;
-        const moveAng = dist > 5.5 ? aimY + (p.botStrafe || 0) * 0.45 : aimY + (p.botStrafe || 1) * 1.35;
-        mx = Math.sin(moveAng);
-        mz = Math.cos(moveAng);
-        wantFire = dist < 13 && this._hasClearLOS(p.x, p.z, bestTgt.x, bestTgt.z);
+        p.turretYaw = lerpAngle(p.turretYaw, aimY, 1 - Math.exp(-7.0 * dt));
+        p.aimX = leadX; p.aimZ = leadZ;
+        if (seekPickup) {
+          const spAng = Math.atan2(seekPickup.x - p.x, seekPickup.z - p.z);
+          mx = Math.sin(spAng); mz = Math.cos(spAng);
+        } else if (dist < 3.4) {
+          // HARD Personal-Space Separation: back off + strafe instead of hugging!
+          const backAng = aimY + Math.PI + (p.botStrafe || 0.7) * 0.65;
+          mx = Math.sin(backAng); mz = Math.cos(backAng);
+        } else if (dist > 7.2) {
+          // Advance at a flanking angle
+          const advAng = aimY + (p.botStrafe || 0.6) * 0.45;
+          mx = Math.sin(advAng); mz = Math.cos(advAng);
+        } else {
+          // Optimal combat range (3.4..7.2): crisp orbit-strafe!
+          const orbAng = aimY + (p.botStrafe >= 0 ? 1 : -1) * Math.PI * 0.5;
+          mx = Math.sin(orbAng); mz = Math.cos(orbAng);
+        }
+        wantFire = dist < 13.5 && this._hasClearLOS(p.x, p.z, bestTgt.x, bestTgt.z);
       }
       ctrl = { x: mx, z: mz, fire: wantFire, alt: false, dash: false, emp: false, parry: false, blink: false, power: false, cycle: false };
     } else {
@@ -2056,13 +2114,13 @@ export class BattleCityGame {
       // Smooth per-player chase yaw for split-screen & main camera (frame-rate independent!)
       p.chaseYaw = lerpAngle(p.chaseYaw !== undefined ? p.chaseYaw : p.yaw, p.yaw, 1 - Math.exp(-6.2 * dt));
     } else {
-      // Smooth 360° curved driving in Top-Down & Tactical 3D — hold W+D / S+A to take smooth curves!
+      // Crisp, tight 360° driving in Top-Down & Tactical 3D — zero floaty wobble!
       if (moving) {
         const len = Math.hypot(ix, iz) || 1;
         moveDirX = ix / len;
         moveDirZ = iz / len;
         p.targetYaw = Math.atan2(moveDirX, moveDirZ);
-        p.yaw = lerpAngle(p.yaw, p.targetYaw, 1 - Math.exp(-12.5 * dt));
+        p.yaw = lerpAngle(p.yaw, p.targetYaw, 1 - Math.exp(-22.0 * dt));
       }
     }
 
@@ -2080,7 +2138,8 @@ export class BattleCityGame {
           let diff = wantYaw - p.turretYaw;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
-          const maxStep = (p.turretSpeed || 4.8) * dt;
+          const shockSlow = (p.shockTimer || 0) > 0 ? 0.45 : 1.0;
+          const maxStep = (p.turretSpeed || 4.8) * 1.65 * shockSlow * dt;
           if (Math.abs(diff) <= maxStep) p.turretYaw = wantYaw;
           else p.turretYaw += Math.sign(diff) * maxStep;
           p.aimLag = Math.abs(diff);
@@ -2149,13 +2208,14 @@ export class BattleCityGame {
     const slowMult = p.slowTimer > 0 ? 0.5 : 1.0;
     const baseSpeed = 2.95 * slowMult * (p.speedBonus || 1.0) * (p.turboTimer > 0 ? 1.38 : 1.0) * (p.hoverTimer > 0 ? 1.1 : 1.0) * (inCrater && p.hoverTimer <= 0 ? 0.74 : 1.0);
     if (p.dashTimer <= 0) {
-      const rate = onIce ? lerp(2.6, 8.8, p.iceGrip || 0) : (moving ? 10.5 : 9.2);
+      // Crisp instant-response acceleration & braking on normal ground (drift ONLY on Arctic Ice!)
+      const rate = onIce ? lerp(2.8, 8.8, p.iceGrip || 0) : (moving ? 26.0 : 28.0);
       const alpha = 1 - Math.exp(-rate * dt);
       const targetVx = moveDirX * baseSpeed;
       const targetVz = moveDirZ * baseSpeed;
       p.vx = lerp(p.vx, targetVx, alpha);
       p.vz = lerp(p.vz, targetVz, alpha);
-      if (!moving && Math.hypot(p.vx, p.vz) < 0.04) { p.vx = 0; p.vz = 0; }
+      if (!moving && Math.hypot(p.vx, p.vz) < 0.08) { p.vx = 0; p.vz = 0; }
     } else {
       // Flaming dash afterburner trail
       this._addSpark(p.x - Math.sin(p.yaw) * 0.45, 0.22, p.z - Math.cos(p.yaw) * 0.45, [0.2, 0.9, 1.0], 0.24);
@@ -2277,25 +2337,25 @@ export class BattleCityGame {
     const isLaserSel = curW && curW.id === 'laser';
     if (isLaserSel && p.ammo[p.weaponIdx] > 0 && p.altCd <= 0) {
       if (ctrl.alt) {
-        p.laserCharge = Math.min(3.5, (p.laserCharge || 0) + dt);
-        // Trigger distinct AAA custom SFX at each charge stage (0s -> 1.15s -> 2.3s -> 3.5s MAX!)
-        const wantStage = p.laserCharge >= 2.3 ? 3 : p.laserCharge >= 1.15 ? 2 : 1;
+        // Snappier 2.5s Full Rail Charge (0s -> 0.8s -> 1.6s -> 2.5s MAX!)
+        p.laserCharge = Math.min(2.5, (p.laserCharge || 0) + dt);
+        const wantStage = p.laserCharge >= 1.6 ? 3 : p.laserCharge >= 0.8 ? 2 : 1;
         if ((p.laserChargeStage || 0) < wantStage) {
           p.laserChargeStage = wantStage;
           this.audio.playLaserChargeStage(wantStage, p.x, p.z);
         }
-        if (Math.random() < 0.45) {
+        if (Math.random() < 0.55) {
           const lfx = Math.sin(p.turretYaw), lfz = Math.cos(p.turretYaw);
-          this._addSpark(p.x + lfx * 0.78, 0.56, p.z + lfz * 0.78, p.laserCharge >= 3.35 ? [1.0, 0.88, 0.35] : [0.91, 0.47, 0.98], 0.16);
+          this._addSpark(p.x + lfx * 0.82, 0.56, p.z + lfz * 0.82, p.color || [0.91, 0.47, 0.98], 0.18);
         }
-        if (p.laserCharge >= 3.4 && !p.laserMaxPopped) {
+        if (p.laserCharge >= 2.42 && !p.laserMaxPopped) {
           p.laserMaxPopped = true;
           this.audio.playLaserChargeReady(p.x, p.z);
-          this._spawnRing(p.x, 0.35, p.z, 1.85, [1.0, 0.86, 0.25], 0.42);
-          this._addFloatPop(p.x, 1.25, p.z, '⚡ RAIL MAX CHARGE!', '#ffd166', 16);
+          this._spawnRing(p.x, 0.35, p.z, 1.85, p.color || [1.0, 0.86, 0.25], 0.42);
+          this._addLocalPop(p, p.x, 1.25, p.z, '⚡ RAIL MAX CHARGE!', '#ffd166', 16);
         }
       } else if ((p.laserCharge || 0) > 0) {
-        const chargeFrac = clamp((p.laserCharge || 0) / 3.5, 0, 1);
+        const chargeFrac = clamp((p.laserCharge || 0) / 2.5, 0, 1);
         p.laserCharge = 0;
         p.laserChargeStage = 0;
         p.laserMaxPopped = false;
@@ -2334,6 +2394,12 @@ export class BattleCityGame {
     p.ammo[idx]--;
     p.altCd = w.cd * (p.turboTimer > 0 ? 0.72 : 1.0);
     p.recoil = 1.0;
+    // Auto-Switch on Empty: immediately switch to next armed special weapon if this slot hit 0!
+    if (p.ammo[idx] <= 0) {
+      for (let j = 0; j < WEAPONS.length; j++) {
+        if (j !== idx && (p.ammo[j] || 0) > 0) { p.weaponIdx = j; break; }
+      }
+    }
 
     const yaw = p.turretYaw;
     const fx = Math.sin(yaw), fz = Math.cos(yaw);
@@ -2344,26 +2410,29 @@ export class BattleCityGame {
 
     if (w.id === 'spread') {
       this.audio.playShoot(3, false, muzzleX, muzzleZ);
-      const speed = 11.2 + p.tier * 0.8;
+      const speed = 11.4 + p.tier * 0.8;
+      this._spawnRing(muzzleX, 0.42, muzzleZ, 0.9, pCol, 0.18);
       for (const ang of [-0.28, 0, 0.28]) {
-        this._spawnBullet(muzzleX, muzzleZ, yaw + ang, speed, 10, 'player', p, {
-          pierceSteel: p.tier >= 4, color: pCol, bounces: 2, dmgType: 'spread'
+        this._spawnBullet(muzzleX, muzzleZ, yaw + ang, speed, 12, 'player', p, {
+          pierceSteel: p.tier >= 4, color: pCol, bounces: 2, dmgType: 'spread', spawnX: muzzleX, spawnZ: muzzleZ
         });
       }
-      this._addSpark(muzzleX, 0.52, muzzleZ, pCol, 0.45);
+      this._addSpark(muzzleX, 0.52, muzzleZ, pCol, 0.5);
     } else if (w.id === 'laser') {
-      const blastStage = chargeFrac >= 0.95 ? 3 : chargeFrac >= 0.55 ? 2 : chargeFrac >= 0.15 ? 1 : 0;
+      const blastStage = chargeFrac >= 0.92 ? 3 : chargeFrac >= 0.55 ? 2 : chargeFrac >= 0.15 ? 1 : 0;
       this.audio.playLaserBlast(blastStage, muzzleX, muzzleZ);
       this._fireLaser(p, muzzleX, muzzleZ, fx, fz, chargeFrac);
     } else if (w.id === 'missile') {
       this.audio.playMissile(muzzleX, muzzleZ);
+      this._spawnRing(muzzleX, 0.45, muzzleZ, 0.85, pCol, 0.2);
       for (const ang of [-0.22, 0.22]) {
-        this._spawnBullet(muzzleX, muzzleZ, yaw + ang, 9.6, 20, 'player', p, {
+        this._spawnBullet(muzzleX, muzzleZ, yaw + ang, 9.8, 22, 'player', p, {
           missile: true, pierceSteel: p.tier >= 4, color: pCol, dmgType: 'missile'
         });
       }
     } else if (w.id === 'mortar') {
       this.audio.playMortarLaunch(muzzleX, muzzleZ);
+      this._spawnRing(muzzleX, 0.45, muzzleZ, 1.1, pCol, 0.24);
       this.mortars.push({
         sx: muzzleX, sz: muzzleZ,
         tx: clamp(p.aimX, -HALF_W + 0.7, HALF_W - 0.7),
@@ -2376,80 +2445,86 @@ export class BattleCityGame {
       });
     } else if (w.id === 'flame') {
       this.audio.playFlame(muzzleX, muzzleZ);
-      // Sweeping short-range Napalm cone — tinted to player's color!
-      for (let i = 1; i <= 5; i++) {
-        const dist = 0.65 + i * 0.58;
-        const fxP = p.x + fx * dist + randRange(-0.32, 0.32);
-        const fzP = p.z + fz * dist + randRange(-0.32, 0.32);
+      // Upgraded Layered 3D Roaring Napalm Cone (13/hit + 6/s Burn DoT for 3.5s!)
+      this._spawnRing(muzzleX, 0.42, muzzleZ, 0.95, [1.0, 0.62, 0.15], 0.18);
+      for (let i = 1; i <= 7; i++) {
+        const dist = 0.55 + i * 0.52;
+        const spreadR = 0.18 + i * 0.08;
+        const fxP = p.x + fx * dist + randRange(-spreadR, spreadR);
+        const fzP = p.z + fz * dist + randRange(-spreadR, spreadR);
+        const coreCol = i <= 2 ? [1.0, 0.94, 0.65] : (i <= 4 ? pCol : [1.0, 0.36, 0.06]);
         this.particles.push({
-          x: fxP, y: randRange(0.22, 0.6), z: fzP,
-          vx: fx * randRange(1.2, 2.8) + randRange(-0.5, 0.5),
-          vy: randRange(0.4, 1.5),
-          vz: fz * randRange(1.2, 2.8) + randRange(-0.5, 0.5),
-          size: randRange(0.42, 0.78),
-          color: pCol,
-          life: randRange(0.22, 0.38),
-          maxLife: 0.38,
-          grav: 0.6
+          x: fxP, y: randRange(0.24, 0.64), z: fzP,
+          vx: fx * randRange(1.8, 3.6) + randRange(-0.5, 0.5),
+          vy: randRange(0.5, 1.8),
+          vz: fz * randRange(1.8, 3.6) + randRange(-0.5, 0.5),
+          size: randRange(0.36, 0.74) * (0.7 + i * 0.08),
+          color: coreCol,
+          life: randRange(0.22, 0.42),
+          maxLife: 0.42,
+          grav: 0.4
         });
         this._igniteForestNear(fxP, fzP, 0.75);
         this._meltIceNear(fxP, fzP, 0.75);
         for (const bar of this.barrels) {
-          if (bar.alive && Math.hypot(fxP - bar.x, fzP - bar.z) < 0.7) this._explodeBarrel(bar, p);
+          if (bar.alive && Math.hypot(fxP - bar.x, fzP - bar.z) < 0.75) this._explodeBarrel(bar, p);
         }
         for (const e of this.enemies) {
-          if (e.alive && Math.hypot(fxP - e.x, fzP - e.z) < e.radius + 0.55) {
-            this._damageEnemy(e, 7, p, 'flame', muzzleX, muzzleZ);
+          if (e.alive && Math.hypot(fxP - e.x, fzP - e.z) < e.radius + 0.62) {
+            e.burnTimer = 3.5; e.burnOwner = p;
+            this._damageEnemy(e, 13, p, 'flame', muzzleX, muzzleZ);
           }
         }
         if (this.gameMode === 'deathmatch') {
           for (const op of this.players) {
-            if (op !== p && op.alive && Math.hypot(fxP - op.x, fzP - op.z) < 0.72) {
-              this._damagePlayer(op, 6, 'flame', p);
+            if (op !== p && op.alive && Math.hypot(fxP - op.x, fzP - op.z) < 0.78) {
+              op.burnTimer = 3.5; op.burnOwner = p;
+              this._damagePlayer(op, 12, 'flame', p);
             }
           }
         }
       }
     } else if (w.id === 'cryo') {
       this.audio.playCryo(muzzleX, muzzleZ);
-      // Cryo bolt: BRIEF 1.4s freeze (0.7s boss) + chill slow + Ice Bridges!
+      // Upgraded Cryo Shatter Stream (22 dmg + Brittle +25% Shatter + 3rd hit 1.4s Ice Crystal Freeze!)
+      this._spawnRing(muzzleX, 0.42, muzzleZ, 0.9, [0.45, 0.96, 1.0], 0.2);
       let cx = muzzleX, cz = muzzleZ;
-      for (let d = 0.4; d < 9.5; d += 0.45) {
+      for (let d = 0.4; d < 10.2; d += 0.42) {
         cx = p.x + fx * d;
         cz = p.z + fz * d;
         if (Math.abs(cx) > HALF_W || Math.abs(cz) > HALF_H) break;
-        this._freezeWaterNear(cx, cz, 0.9);
-        this._addSpark(cx, 0.45, cz, pCol, 0.26);
+        this._freezeWaterNear(cx, cz, 0.95);
+        this._addSpark(cx, 0.45, cz, d % 0.84 < 0.42 ? [0.75, 0.98, 1.0] : pCol, 0.28);
         const [sc, sr] = this.worldToSub(cx, cz);
         if (this.getSub(sc, sr) !== SUB_EMPTY) {
-          this._spawnRing(cx, 0.25, cz, 1.3, pCol, 0.35);
+          this._spawnRing(cx, 0.25, cz, 1.4, [0.55, 0.96, 1.0], 0.35);
           break;
         }
         let hitE = false;
         for (const e of this.enemies) {
-          if (e.alive && Math.hypot(cx - e.x, cz - e.z) < e.radius + 0.45) {
-            // Cryo rule: first 3 shots ONLY slow; 4th shot freezes for 1.0s!
+          if (e.alive && Math.hypot(cx - e.x, cz - e.z) < e.radius + 0.5) {
             e.cryoStacks = (e.cryoStacks || 0) + 1;
-            e.chillTimer = 3.8;
-            if (e.cryoStacks >= 4) {
+            e.chillTimer = 4.2;
+            if (e.cryoStacks >= 3) {
               e.cryoStacks = 0;
-              e.stunTimer = Math.max(e.stunTimer || 0, 1.0);
-              this._addFloatPop(e.x, 1.35, e.z, 'FROZEN! 1.0s', '#38e8ff', 16);
-              this._spawnRing(e.x, 0.35, e.z, 1.9, pCol, 0.48);
+              e.stunTimer = Math.max(e.stunTimer || 0, 1.4);
+              this._addLocalPop(p, e.x, 1.35, e.z, '❄ FROZEN! 1.4s', '#38e8ff', 15);
+              this._spawnRing(e.x, 0.35, e.z, 2.0, [0.45, 0.96, 1.0], 0.48);
             } else {
-              this._addFloatPop(e.x, 1.25, e.z, `CHILL ${e.cryoStacks}/3`, '#60a5fa', 13);
-              this._spawnRing(e.x, 0.3, e.z, 1.25, pCol, 0.3);
+              this._spawnRing(e.x, 0.3, e.z, 1.3, [0.55, 0.96, 1.0], 0.3);
             }
-            this._damageEnemy(e, 12, p, 'cryo', muzzleX, muzzleZ);
+            this._damageEnemy(e, 22, p, 'cryo', muzzleX, muzzleZ);
             hitE = true;
             break;
           }
         }
         if (!hitE && this.gameMode === 'deathmatch') {
           for (const op of this.players) {
-            if (op !== p && op.alive && Math.hypot(cx - op.x, cz - op.z) < 0.72) {
-              this._damagePlayer(op, 12, 'cryo', p);
-              this._spawnRing(op.x, 0.3, op.z, 1.25, pCol, 0.3);
+            if (op !== p && op.alive && Math.hypot(cx - op.x, cz - op.z) < 0.78) {
+              op.chillTimer = 4.0;
+              op.slowTimer = Math.max(op.slowTimer || 0, 2.4);
+              this._damagePlayer(op, 22, 'cryo', p);
+              this._spawnRing(op.x, 0.3, op.z, 1.4, [0.55, 0.96, 1.0], 0.35);
               hitE = true;
               break;
             }
@@ -2459,12 +2534,27 @@ export class BattleCityGame {
       }
     } else if (w.id === 'tesla') {
       this.audio.playTesla(muzzleX, muzzleZ);
-      // Arc Lightning chains across nearby enemies/rivals AND water tiles (shield-breaker)!
+      // Upgraded Multi-Segment Jagged Zig-Zag Lightning (26 base / 40 on water + Static Turret Slow!)
+      const pushZigZag = (x1, z1, x2, z2, col) => {
+        const segs = 4;
+        let px = x1, pz = z1;
+        const dx = x2 - x1, dz = z2 - z1;
+        const len = Math.hypot(dx, dz) || 1;
+        const nx = -dz / len, nz = dx / len;
+        for (let k = 1; k <= segs; k++) {
+          const t = k / segs;
+          const jit = k < segs ? randRange(-0.42, 0.42) : 0;
+          const qx = lerp(x1, x2, t) + nx * jit;
+          const qz = lerp(z1, z2, t) + nz * jit;
+          this.arcs.push({ x1: px, z1: pz, x2: qx, z2: qz, life: 0.32, maxLife: 0.32, color: col });
+          px = qx; pz = qz;
+        }
+      };
       const hitSet = new Set();
       let ox = muzzleX, oz = muzzleZ;
       let chainLeft = 4;
       while (chainLeft > 0) {
-        let best = null, bestD = 5.4, bestIsPlayer = false;
+        let best = null, bestD = 5.8, bestIsPlayer = false;
         for (const e of this.enemies) {
           if (!e.alive || hitSet.has(e)) continue;
           const d = Math.hypot(e.x - ox, e.z - oz);
@@ -2480,19 +2570,21 @@ export class BattleCityGame {
         }
         if (!best) break;
         hitSet.add(best);
-        this.arcs.push({ x1: ox, z1: oz, x2: best.x, z2: best.z, life: 0.28, maxLife: 0.28, color: pCol });
+        pushZigZag(ox, oz, best.x, best.z, pCol);
+        this._spawnRing(best.x, 0.4, best.z, 1.15, pCol, 0.25);
         const inWater = this.getFloorTile(best.x, best.z) === 'W' || this.getFloorTile(best.x, best.z) === 'H';
         if (bestIsPlayer) {
-          this._damagePlayer(best, inWater ? 26 : 18, 'tesla', p);
+          best.shockTimer = 1.8;
+          this._damagePlayer(best, inWater ? 38 : 26, 'tesla', p);
         } else {
-          this._damageEnemy(best, inWater ? 28 : 18, p, 'tesla', ox, oz);
-          best.stunTimer = Math.max(best.stunTimer, best.type === 'boss' ? 0.3 : 0.65);
+          this._damageEnemy(best, inWater ? 40 : 26, p, 'tesla', ox, oz);
+          best.stunTimer = Math.max(best.stunTimer, best.type === 'boss' ? 0.35 : 0.75);
         }
         ox = best.x; oz = best.z;
         chainLeft--;
       }
       if (hitSet.size === 0) {
-        this.arcs.push({ x1: muzzleX, z1: muzzleZ, x2: muzzleX + fx * 4.2, z2: muzzleZ + fz * 4.2, life: 0.22, maxLife: 0.22, color: pCol });
+        pushZigZag(muzzleX, muzzleZ, muzzleX + fx * 4.5, muzzleZ + fz * 4.5, pCol);
       }
     } else if (w.id === 'mines') {
       this.audio.playMinePlace(p.x, p.z);
@@ -2500,6 +2592,7 @@ export class BattleCityGame {
       const bx = clamp(p.x - fx * 0.72, -HALF_W + 0.6, HALF_W - 0.6);
       const bz = clamp(p.z - fz * 0.72, -HALF_H + 0.6, HALF_H - 0.6);
       this.mines.push({ x: bx, z: bz, team: 'player', owner: p, life: 36, armTimer: 0.65, color: pCol });
+      this._spawnRing(bx, 0.08, bz, 0.9, pCol, 0.25);
       this._spawnRing(bx, 0.08, bz, 0.85, [0.3, 0.95, 0.55], 0.35);
     }
   }
@@ -2897,7 +2990,13 @@ export class BattleCityGame {
       if (e.chillTimer > 0) e.chillTimer = Math.max(0, e.chillTimer - dt);
       if (e.burnTimer > 0) {
         e.burnTimer = Math.max(0, e.burnTimer - dt);
-        if (Math.random() < dt * 2.2) this._addSpark(e.x, 0.55, e.z, [1.0, 0.45, 0.1], 0.24);
+        e.burnTick = (e.burnTick || 0) + dt;
+        if (Math.random() < dt * 6.5) this._addSpark(e.x + randRange(-0.25, 0.25), 0.55, e.z + randRange(-0.25, 0.25), [1.0, 0.45, 0.08], 0.24);
+        if (e.burnTick >= 0.5) {
+          e.burnTick -= 0.5;
+          this._damageEnemy(e, 3, e.burnOwner || null, 'burn');
+          if (!e.alive) continue;
+        }
       }
 
       if (frozen || e.stunTimer > 0) continue;
@@ -3050,6 +3149,18 @@ export class BattleCityGame {
         }
       }
 
+      // Smart Enemy AI: maintain personal space (NEVER bumper-hug!) + archetype combat range!
+      const nearP = this._findNearestPlayer(e.x, e.z);
+      if (nearP && e.type !== 'convoy' && e.type !== 'boss') {
+        const ndx = nearP.x - e.x, ndz = nearP.z - e.z;
+        const ndist = Math.hypot(ndx, ndz);
+        const minRange = e.type === 'sniper' ? 7.2 : e.type === 'mortar' ? 5.5 : 3.2;
+        if (ndist < minRange) {
+          const awayAng = Math.atan2(-ndx, -ndz) + (e.orbitDir || 1) * 0.55;
+          e.targetYaw = awayAng;
+          e.dirTimer = Math.max(e.dirTimer, 0.55);
+        }
+      }
       // Smarter Enemy AI: only lock LOS when no wall blocks the lane (stops staring into bricks!)
       const losTarget = this.players.find(pl => pl.alive && !pl.stealth && (Math.abs(pl.x - e.x) < 0.85 || Math.abs(pl.z - e.z) < 0.85) && this._hasClearLOS(e.x, e.z, pl.x, pl.z));
       if (losTarget && e.type !== 'convoy' && e.type !== 'mortar') {
@@ -4055,6 +4166,13 @@ export class BattleCityGame {
       comboPop = comboPop || 'AMBUSH CRIT!';
     }
 
+    // Brittle Frostbite (+25% bonus shatter damage on chilled targets!) + Hitmarker feedback!
+    if ((e.chillTimer || 0) > 0 && dmgType !== 'cryo') {
+      finalDmg *= 1.25;
+    }
+    if (this._isLocalPlayer(owner) && this.ui.flashHitmarker) {
+      this.ui.flashHitmarker(isWeak || !!comboPop);
+    }
     e.hp -= finalDmg;
     e.hitFlash = 1;
     const dmgTxt = `-${Math.round(finalDmg)}`;
@@ -4309,8 +4427,11 @@ export class BattleCityGame {
     for (const pl of this.players) if ((pl.dmScore || 0) > topDmBefore) topDmBefore = pl.dmScore || 0;
     const wasLeader = this.gameMode === 'deathmatch' && topDmBefore > 0 && (p.dmScore || 0) === topDmBefore;
 
-    // True granular HP & Armor damage — Armor Plating absorbs incoming hits before Hull HP!
-    let dmg = Math.max(1, Math.round(dmgAmount));
+    // True granular HP & Armor damage — Brittle Frostbite (+25% shatter) + Hitmarker!
+    let dmg = Math.max(1, Math.round(dmgAmount * ((p.chillTimer || 0) > 0 && dmgType !== 'cryo' ? 1.25 : 1.0)));
+    if (this._isLocalPlayer(attacker) && this.ui.flashHitmarker) {
+      this.ui.flashHitmarker(dmg >= 30);
+    }
     if ((p.armor || 0) > 0) {
       const absorbed = Math.min(p.armor, dmg);
       p.armor = Math.max(0, p.armor - absorbed);
@@ -4901,7 +5022,7 @@ export class BattleCityGame {
       r.drawMesh('ring', m, { color: [1.0, 0.25, 0.12], emissive: [1.0, 0.2, 0.08], alpha: 0.85, unlit: true, castShadow: false });
     }
 
-    // Proximity Landmines (tinted to owner player's chosen color!)
+    // Proximity Landmines (tinted to owner player's chosen color + stealth pulsing tripwire ring!)
     for (const mn of this.mines) {
       const armed = mn.armTimer <= 0;
       const blink = armed && Math.floor(this.time * 6) % 2 === 0;
@@ -4912,6 +5033,11 @@ export class BattleCityGame {
         emissive: blink ? mCol : [mCol[0] * 0.18, mCol[1] * 0.18, mCol[2] * 0.18],
         shininess: 50
       });
+      if (armed) {
+        const pulse = 0.72 + Math.sin(this.time * 6) * 0.12;
+        mat4.compose(m, mn.x, 0.04, mn.z, 0, this.time * 2.5, 0, pulse, 0.35, pulse);
+        r.drawMesh('ring', m, { color: mCol, emissive: mCol, alpha: blink ? 0.52 : 0.22, unlit: true, castShadow: false });
+      }
     }
     // King of the Hill Capture Zone Ring!
     if (this.gameMode === 'deathmatch' && this.dmVariant === 'koth' && this.kothZone) {
@@ -5117,10 +5243,29 @@ export class BattleCityGame {
         }
         continue;
       }
-      // Bright Yellow Ground Circle EXCLUSIVELY under the local human player (never on bots or rivals!)
-      if (!this.hangarActive && p.id === (this.localPlayerSlot || 0)) {
-        mat4.compose(m, p.x, 0.06, p.z, 0, this.time * 1.8, 0, 1.24, 0.4, 1.24);
-        r.drawMesh('ring', m, { color: [1.0, 0.92, 0.14], emissive: [0.95, 0.85, 0.10], unlit: true, castShadow: false });
+      // Bold Player-Colored Ground Ring under EVERY player so tank colors pop unmistakably!
+      if (!this.hangarActive) {
+        const pc = p.color || [1, 0.85, 0.25];
+        mat4.compose(m, p.x, 0.05, p.z, 0, this.time * 1.4, 0, 1.06, 0.35, 1.06);
+        r.drawMesh('ring', m, { color: pc, emissive: pc, alpha: 0.72, unlit: true, castShadow: false });
+        // Bright Yellow Outer Ring EXCLUSIVELY under YOUR tank so you never lose yourself!
+        if (p.id === (this.localPlayerSlot || 0)) {
+          mat4.compose(m, p.x, 0.06, p.z, 0, -this.time * 1.8, 0, 1.30, 0.4, 1.30);
+          r.drawMesh('ring', m, { color: [1.0, 0.92, 0.14], emissive: [0.95, 0.85, 0.10], unlit: true, castShadow: false });
+        }
+        // Visible 2.5s Rail Laser Charge Vortex Telegraph on barrel (gives rivals a Parry/Blink window!)
+        if ((p.laserCharge || 0) > 0.05) {
+          const cf = clamp(p.laserCharge / 2.5, 0, 1);
+          const lfx = Math.sin(p.turretYaw), lfz = Math.cos(p.turretYaw);
+          const vr = lerp(0.95, 0.28, cf);
+          mat4.compose(m, p.x + lfx * 0.8, 0.52, p.z + lfz * 0.8, 0, this.time * 9, 0, vr, 0.5, vr);
+          r.drawMesh('ring', m, { color: pc, emissive: cf > 0.9 ? [1, 0.95, 0.4] : pc, alpha: 0.85, unlit: true, castShadow: false });
+        }
+        // Translucent 3D Ice Crystal Shell on frozen players!
+        if ((p.stunTimer || 0) > 0 && (p.chillTimer || 0) > 0) {
+          mat4.compose(m, p.x, 0.48, p.z, 0, 0.4, 0, 1.05, 0.95, 1.05);
+          r.drawMesh('box', m, { color: [0.55, 0.92, 1.0], emissive: [0.12, 0.38, 0.58], alpha: 0.38, unlit: true });
+        }
       }
       // #1 Leader ALWAYS wears a floating 3D Golden Crown (no yellow ground ring so players never confuse bots with themselves!)
       if (this.gameMode === 'deathmatch' && p.id === dmLeaderId) {
@@ -5151,7 +5296,7 @@ export class BattleCityGame {
         ? [1.0, 0.95, 0.85]
         : (p.turboTimer > 0 ? [1.0, 0.92, 0.35] : p.color);
       const py = this.getElevAt(p.x, p.z);
-      this._drawTank(p.x, p.z, p.yaw, this.hangarActive ? (p.yaw + Math.sin(this.time * 0.9) * 0.45) : p.turretYaw, p.pitch, p.roll, p.recoil, p.treadOffset, {
+      this._drawTank(p.x, p.z, p.yaw, this.hangarActive ? (p.yaw + Math.sin(this.time * 0.9) * 0.45) : p.turretYaw, (p.pitch || 0) * 0.22, (p.roll || 0) * 0.22, p.recoil, p.treadOffset, {
         y: py,
         hull: tierHull,
         isModular: wantsModular,
@@ -5169,8 +5314,8 @@ export class BattleCityGame {
         color: baseCol,
         glbTint: hitBlink ? [1.4, 1.35, 1.2] : (!this.garage || this.garage.data.paint === 'gold_apex' ? [1.08, 0.98, 0.72] : [Math.min(1.2, 0.52 + baseCol[0] * 0.72), Math.min(1.2, 0.52 + baseCol[1] * 0.72), Math.min(1.2, 0.52 + baseCol[2] * 0.72)]),
         trim: p.trim,
-        emissive: hitBlink ? [0.45, 0.2, 0.1] : [0, 0, 0],
-        headlight: [1.0, 0.95, 0.78]
+        emissive: hitBlink ? [0.45, 0.2, 0.1] : [baseCol[0] * 0.22, baseCol[1] * 0.22, baseCol[2] * 0.22],
+        headlight: baseCol
       });
       // Golden apex aura ring under Lv4 tank!
       if (p.tier >= 4) {

@@ -5,8 +5,8 @@ import { Renderer3D } from './renderer.js?v=47';
 import { registerAllModels } from './models.js?v=47';
 import { preloadCC0Models } from './gltf.js?v=38';
 import { SoundEngine, SOUND_PACKS, SFX_CATEGORIES } from './audio.js?v=50';
-import { STAGES, POWERUP_DEFS, ENEMY_SPECS, WEAPONS, DEATHMATCH_MAPS } from './levels.js?v=61';
-import { BattleCityGame } from './game.js?v=64';
+import { STAGES, POWERUP_DEFS, ENEMY_SPECS, WEAPONS, DEATHMATCH_MAPS } from './levels.js?v=65';
+import { BattleCityGame } from './game.js?v=65';
 import { KeybindManager, ACTIONS, GLOBAL_ACTIONS, formatKeyCode } from './keybinds.js?v=50';
 import { GarageManager, PAINT_JOBS, SPRAY_PATTERNS, TOPPERS, CHASSIS_KITS, TRACK_KITS, ARMOR_KITS, TURRET_KITS, BARREL_STYLES, UPGRADE_DEFS, BLINK_COST, MAX_BLINK_CHARGES } from './garage.js?v=45';
 import { getWeaponSvg } from './weaponIcons.js?v=39';
@@ -100,11 +100,21 @@ class InputManager {
           this.mouseRight = true;
           this.pendingAlt = true;
         }
+      } else if (e.button === 3 && this.onWheelCycle) {
+        e.preventDefault();
+        this.onWheelCycle(-1);
+      } else if (e.button === 4 && this.onWheelCycle) {
+        e.preventDefault();
+        this.onWheelCycle(1);
+      } else if (e.button === 1 && this.onRadialToggle) {
+        e.preventDefault();
+        this.onRadialToggle(true, e.clientX, e.clientY);
       }
     });
     window.addEventListener('mouseup', (e) => {
       if (e.button === 0) this.mouseFire = false;
       if (e.button === 2) this.mouseRight = false;
+      if (e.button === 1 && this.onRadialToggle) this.onRadialToggle(false, e.clientX, e.clientY);
     });
     canvas.addEventListener('wheel', (e) => {
       if (this.onWheelCycle) {
@@ -500,18 +510,18 @@ class UIController {
           <div class="mouse-btn-badge lmb" title="Left-Click: Always fires your regular Main Cannon (Unlimited Ammo)">
             ${svgLmb}<div>LMB<span>CANNON ∞</span></div>
           </div>
-          <div class="mouse-btn-badge rmb" title="Right-Click: Fires your selected Special Weapon (keys 1–8 or scroll)">
-            ${svgRmb}<div>RMB<span>1–8</span></div>
+          <div class="mouse-btn-badge rmb" title="Right-Click: Fires selected Special Weapon · Scroll Wheel or Hold Q for Radial Wheel">
+            ${svgRmb}<div>RMB<span>Q / WHEEL</span></div>
           </div>
           ${WEAPONS.map((w, i) => {
             const ammoVal = p1.ammo[i] || 0;
             const isSel = i === p1.weaponIdx;
             const isCompact = !isSel && ammoVal <= 0;
-            const rmbTag = isSel ? `<span class="w-rmb-tag">${w.id === 'laser' ? 'HOLD' : 'RMB'}</span>` : '';
+            const rmbTag = isSel ? `<span class="w-rmb-tag">${w.id === 'laser' ? 'HOLD 2.5s' : 'RMB'}</span>` : '';
             return `
-            <button class="weapon-slot${isSel ? ' active' : ''}${ammoVal <= 0 ? ' empty' : ''}${isCompact ? ' compact' : ''}" data-slot="${i}" style="--wc:${w.color}" title="${w.name} [${w.dmgLabel} · ${w.trait}] — Key ${i + 1}, Fire with Right-Click: ${w.desc}">
+            <button class="weapon-slot${isSel ? ' active' : ''}${ammoVal <= 0 ? ' empty' : ''}${isCompact ? ' compact' : ''}" data-slot="${i}" style="--wc:${w.color}" title="${w.name} [${w.dmgLabel} · ${w.trait}] — Key ${i + 1}, Scroll, or Hold Q: ${w.desc}">
               <span class="w-key">${i + 1}</span>
-              <span class="w-icon">${getWeaponSvg(w.id, 17)}</span>
+              <span class="w-icon"><img class="w-art-icon" src="./assets/icons/weapons/${w.id}.png" alt="${w.name}" onerror="this.style.display='none'" /></span>
               ${isCompact ? '' : `<span class="w-meta"><span class="w-name">${w.name} ${rmbTag}</span><span class="w-ammo">${ammoVal}/${Math.round(w.maxAmmo * (p1.ammoRegenMult || 1))}</span></span>`}
             </button>`;
           }).join('')}
@@ -782,6 +792,15 @@ class UIController {
     el.className = `dmg-edge-flash ${dir}`;
     clearTimeout(this._dmgDirTid);
     this._dmgDirTid = setTimeout(() => { el.className = 'dmg-edge-flash'; }, 280);
+  }
+
+  flashHitmarker(isCrit = false) {
+    const cur = document.getElementById('aim-cursor');
+    if (!cur) return;
+    cur.classList.remove('hit', 'hit-crit');
+    cur.classList.add(isCrit ? 'hit-crit' : 'hit');
+    clearTimeout(this._hitTid);
+    this._hitTid = setTimeout(() => cur.classList.remove('hit', 'hit-crit'), 130);
   }
 
   renderAimReticle(aim) {
@@ -1987,13 +2006,100 @@ function boot() {
     });
   });
 
-  // Weapon cycling callbacks for wheel & right-click
+  // Weapon cycling callbacks for wheel, Mouse4/5 & Hold-Q / Middle-Click Radial Weapon Wheel (armed weapons only!)
   input.onWheelCycle = (dir) => {
-    if (game.mode === 'playing') game.cycleWeapon(0, dir);
+    if (game.mode === 'playing') game.cycleWeapon(game.localPlayerSlot || 0, dir);
   };
   input.onRightClickCycle = () => {
-    if (game.mode === 'playing') game.cycleWeapon(0, 1);
+    if (game.mode === 'playing') game.cycleWeapon(game.localPlayerSlot || 0, 1);
   };
+
+  const radialEl = document.getElementById('weapon-radial');
+  let radialOpen = false, radialHoverSlot = -1, radialHoldTid = null, radialOpenedByQ = false;
+  let lastMouseClientX = window.innerWidth * 0.5, lastMouseClientY = window.innerHeight * 0.5;
+  window.addEventListener('mousemove', (e) => {
+    lastMouseClientX = e.clientX;
+    lastMouseClientY = e.clientY;
+  });
+
+  function openWeaponRadial(cx, cy) {
+    if (!radialEl || game.mode !== 'playing') return;
+    const p = game.players[game.localPlayerSlot || 0];
+    if (!p) return;
+    const armed = WEAPONS.map((w, i) => ({ w, i, ammo: p.ammo[i] || 0 })).filter(x => x.ammo > 0);
+    radialOpen = true;
+    radialHoverSlot = p.weaponIdx;
+    const rx = Math.max(125, Math.min(window.innerWidth - 125, cx || window.innerWidth * 0.5));
+    const ry = Math.max(125, Math.min(window.innerHeight - 125, cy || window.innerHeight * 0.5));
+    radialEl.style.left = `${rx}px`;
+    radialEl.style.top = `${ry}px`;
+    if (armed.length === 0) {
+      radialEl.innerHTML = `<div class="weapon-radial-center">NO SPECIAL<br/>AMMO YET<br/><span style="color:#ffd166">COLLECT PARCELS</span></div>`;
+    } else {
+      const rad = 76;
+      radialEl.innerHTML = `
+        <div class="weapon-radial-center">AVAILABLE<br/>(${armed.length})</div>
+        ${armed.map((item, idx) => {
+          const ang = (idx / armed.length) * Math.PI * 2 - Math.PI * 0.5;
+          const ix = 110 + Math.cos(ang) * rad;
+          const iy = 110 + Math.sin(ang) * rad;
+          const isCur = item.i === p.weaponIdx;
+          return `
+            <button type="button" class="weapon-radial-item${isCur ? ' active' : ''}" data-rslot="${item.i}" style="left:${ix}px;top:${iy}px;--wc:${item.w.color}">
+              <img src="./assets/icons/weapons/${item.w.id}.png" alt="${item.w.name}" />
+              <span>${item.w.name} (${item.ammo})</span>
+            </button>
+          `;
+        }).join('')}
+      `;
+      radialEl.querySelectorAll('[data-rslot]').forEach(btn => {
+        btn.addEventListener('mouseenter', () => {
+          radialHoverSlot = Number(btn.dataset.rslot);
+          radialEl.querySelectorAll('[data-rslot]').forEach(b => b.classList.toggle('active', b === btn));
+        });
+        btn.addEventListener('mousedown', (ev) => {
+          ev.stopPropagation();
+          radialHoverSlot = Number(btn.dataset.rslot);
+          closeWeaponRadial(true);
+        });
+      });
+    }
+    radialEl.classList.remove('hidden');
+  }
+
+  function closeWeaponRadial(commit = true) {
+    if (!radialOpen) return;
+    radialOpen = false;
+    radialEl?.classList.add('hidden');
+    if (commit && radialHoverSlot >= 0 && game.mode === 'playing') {
+      game.selectWeapon(game.localPlayerSlot || 0, radialHoverSlot);
+      ui.lastArsenalSig = '';
+    }
+  }
+
+  input.onRadialToggle = (down, cx, cy) => {
+    if (down) openWeaponRadial(cx, cy);
+    else closeWeaponRadial(true);
+  };
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyQ' && !e.repeat && game.mode === 'playing' && !['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) {
+      radialOpenedByQ = false;
+      clearTimeout(radialHoldTid);
+      radialHoldTid = setTimeout(() => {
+        radialOpenedByQ = true;
+        openWeaponRadial(lastMouseClientX, lastMouseClientY);
+      }, 130);
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'KeyQ') {
+      clearTimeout(radialHoldTid);
+      if (radialOpenedByQ) {
+        radialOpenedByQ = false;
+        closeWeaponRadial(true);
+      }
+    }
+  });
 
   // Buttons
   document.getElementById('btn-camera').addEventListener('click', () => {

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="description" content="Defense Budget — Tactical toy-diorama tank defense with destructible fortresses, unhinged bosses, mouse-aimed turrets, and questionable municipal spending." />
   <title>DEFENSE BUDGET — Tactical Tank Satire</title>
-  <link rel="stylesheet" href="./styles.css?v=64" />
+  <link rel="stylesheet" href="./styles.css?v=65" />
 </head>
 <body>
   <div id="app">
@@ -43,6 +43,9 @@
         <span class="ai-tag" id="aim-tag">LOCK</span>
       </div>
     </div>
+
+    <!-- Hold-Q / Middle-Click Quick Radial Weapon Wheel (shows ONLY armed/available weapons!) -->
+    <div id="weapon-radial" class="weapon-radial hidden"></div>
 
     <!-- Ultra-Slim Non-Intrusive In-Game HUD (>92% arena unobstructed!) -->
     <div id="hud" class="hidden">
@@ -260,7 +263,7 @@
           <span id="online-count-pill" class="aaa-pill" style="border-color:rgba(74,222,128,0.45);color:#4ade80;">🟢 1 ONLINE</span>
           <span id="pad-indicator" class="aaa-pill pad-off">🎮 NO PAD</span>
           <span class="aaa-score">HI <strong id="nes-high-score">000000</strong></span>
-          <span class="aaa-pill" style="opacity:0.65;">v64</span>
+          <span class="aaa-pill" style="opacity:0.65;">v65</span>
         </div>
         <!-- Hidden legacy compat tags -->
         <span id="nes-p1-score" class="hidden">000000</span>
@@ -836,6 +839,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=64"></script>
+  <script type="module" src="./src/main.js?v=65"></script>
 </body>
 </html>

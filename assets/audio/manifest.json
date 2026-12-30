@@ -712,6 +712,46 @@
       "label": "3D Ref: Rail Sniper Tank (TRELLIS)",
       "file": "./assets/art/refs/sniper_tank_ref.png",
       "fallback": "Generate via Nano Banana"
+    },
+    "weapon_spread": {
+      "file": "assets/icons/weapons/spread.png",
+      "label": "Nano Banana \u00b7 Scatter Icon",
+      "fallback": "Procedural SVG icon"
+    },
+    "weapon_laser": {
+      "file": "assets/icons/weapons/laser.png",
+      "label": "Nano Banana \u00b7 Rail Laser Icon",
+      "fallback": "Procedural SVG icon"
+    },
+    "weapon_missile": {
+      "file": "assets/icons/weapons/missile.png",
+      "label": "Nano Banana \u00b7 Homing Rockets Icon",
+      "fallback": "Procedural SVG icon"
+    },
+    "weapon_mortar": {
+      "file": "assets/icons/weapons/mortar.png",
+      "label": "Nano Banana \u00b7 Siege Mortar Icon",
+      "fallback": "Procedural SVG icon"
+    },
+    "weapon_flame": {
+      "file": "assets/icons/weapons/flame.png",
+      "label": "Nano Banana \u00b7 Napalm Flame Icon",
+      "fallback": "Procedural SVG icon"
+    },
+    "weapon_cryo": {
+      "file": "assets/icons/weapons/cryo.png",
+      "label": "Nano Banana \u00b7 Cryo Shatter Icon",
+      "fallback": "Procedural SVG icon"
+    },
+    "weapon_tesla": {
+      "file": "assets/icons/weapons/tesla.png",
+      "label": "Nano Banana \u00b7 Tesla Arc Icon",
+      "fallback": "Procedural SVG icon"
+    },
+    "weapon_mines": {
+      "file": "assets/icons/weapons/mines.png",
+      "label": "Nano Banana \u00b7 Proximity Mine Icon",
+      "fallback": "Procedural SVG icon"
     }
   },
   "models": {
