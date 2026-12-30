@@ -1,0 +1,21 @@
+DEFENSE BUDGET — Foley SFX License & Provenance
+================================================
+All 31 WAV files in this directory were sourced from:
+  https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds
+License: CC0 1.0 Universal (Public Domain Dedication)
+  - Free for commercial use (including Steam releases)
+  - No attribution required
+  - Processed to 44.1 kHz mono WAV with ffmpeg loudnorm (I=-15 LUFS, TP=-1.5 dB)
+  - boss_alarm_01.wav and boss_phase2_01.wav pitch-shifted downward for heavier low-end impact.
+
+Included packs:
+  - 25-CC0-bang-sfx (cannon_01..03, shot_01..02, bang_01)
+  - 75-cc0-breaking-falling-hit-sfx (bfh1_breaking_01..02, bfh1_falling_01, bfh1_glass_breaking_01)
+  - 100-CC0-wood-metal-SFX (metal_slam_01, metal_hit_01)
+  - 50-cc0-sci-fi-sfx (rocket_01, explosion_01..02, beep_01)
+  - kenney_musicjingles (Hit jingles: jingles_HIT00..10/15 -> intro_01..10, intro_fanfare, defeat + music/defeat.mp3; zero steel drums!)
+  - SoundSafari/CC0-1.0-Music (FreePD CC0 upbeat tracks: music/stage_01..10.mp3 + victory_01.wav / music/victory.mp3 orchestral brass cut from Heroic Adventure)
+  - warfork-cc0 (laser_strong_fire, rocket_fire_strong, grenlaunch_strong, electrobolt_strong,
+                 bombtimer, ric1..2, bladegun_strong_hit_1, gren_strong_explosion1..2,
+                 lava_in, lava_out, jumppad, tele_in, dong, item_spawn, weapon_pickup,
+                 armor_red, quad_spawn, ammo_pickup, misc/kill, menu/mouseover, menu/ok)

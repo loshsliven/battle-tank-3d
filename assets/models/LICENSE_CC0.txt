@@ -1,0 +1,28 @@
+DEFENSE BUDGET — 3D Model Assets (CC0 1.0 Public Domain)
+=========================================================
+
+All .glb models in this folder are released under CC0 1.0 Universal (Public Domain).
+Commercial use (including Steam) is permitted with ZERO cost and ZERO attribution required.
+
+Sources:
+1. Mint Free 3D Models (https://github.com/mintdotgg/free-3d-models — CC0 1.0):
+   - cartoon_tank.glb    (Cartoon Tank, stylized, 19,254 tris, PBR textures)
+   - ww_tank.glb         (Vintage World War Tank, realistic, 19,532 tris, PBR textures)
+   - lowpoly_tank.glb    (Low Poly Tank, low-poly, 18,592 tris, PBR textures)
+   - hover_tank.glb      (Sci-Fi Hover Tank, realistic, 19,888 tris, PBR textures)
+   - spider_boss.glb     (Spider Tank Mech, realistic, 18,974 tris, PBR textures)
+   - golden_eagle.glb    (Golden Eagle, realistic, PBR textures)
+   - rubber_duck.glb     (Cartoon Rubber Duck, stylized, PBR textures)
+   - red_barrel.glb      (Red Oil Drum, realistic, PBR textures)
+   - wooden_crate.glb    (Low Poly Wooden Supply Crate, PBR textures)
+   - scifi_crate.glb     (Sci-Fi Cargo Crate, PBR textures)
+   - concrete_bunker.glb (Concrete Bunker, PBR textures)
+   - cartoon_cactus.glb  (Cartoon Cactus, PBR textures)
+   - laser_turret.glb    (Sci-Fi Laser Turret, PBR textures)
+   - battle_robot.glb    (Battle Robot Mech Boss, PBR textures)
+
+2. Quaternius Animated Tank Pack via trebeljahr/quaternius-showcase (CC0 1.0):
+   - q_tank1.glb         (Tank 1, multi-part)
+   - q_tank2.glb         (Tank 2, multi-part)
+   - q_tank3.glb         (Tank 3, multi-part)
+   - q_tank4.glb         (Tank 4, multi-part)

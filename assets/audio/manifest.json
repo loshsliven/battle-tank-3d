@@ -1,0 +1,934 @@
+{
+  "project": "DEFENSE BUDGET",
+  "version": "1.0",
+  "updated": "2026-12-21",
+  "sfx": {
+    "cannon": {
+      "label": "Player Cannon Fire",
+      "category": "Weapons",
+      "fallback": "4-layer synth sub-punch + shell clink",
+      "files": [
+        "./assets/audio/sfx/cannon_01.wav",
+        "./assets/audio/sfx/cannon_02.wav",
+        "./assets/audio/sfx/cannon_03.wav"
+      ],
+      "vol": 1.0
+    },
+    "enemy_fire": {
+      "label": "Enemy Cannon Fire",
+      "category": "Weapons",
+      "fallback": "Distant muffled synth shot",
+      "files": [
+        "./assets/audio/sfx/enemy_fire_01.wav",
+        "./assets/audio/sfx/enemy_fire_02.wav"
+      ],
+      "vol": 0.65
+    },
+    "laser": {
+      "label": "Rail Laser Beam",
+      "category": "Weapons",
+      "fallback": "Capacitor snap + harmonic sweep",
+      "files": [
+        "./assets/audio/sfx/laser_01.wav"
+      ],
+      "vol": 1.0
+    },
+    "missile": {
+      "label": "Homing Rocket Launch",
+      "category": "Weapons",
+      "fallback": "Ignition thump + Doppler whoosh",
+      "files": [
+        "./assets/audio/sfx/missile_01.wav",
+        "./assets/audio/sfx/missile_02.wav"
+      ],
+      "vol": 1.0
+    },
+    "mortar": {
+      "label": "Mortar Thoomp + Whistle",
+      "category": "Weapons",
+      "fallback": "Hollow tube thoomp + fall whistle",
+      "files": [
+        "./assets/audio/sfx/mortar_01.wav"
+      ],
+      "vol": 1.0
+    },
+    "flame": {
+      "label": "Flamethrower Burst",
+      "category": "Weapons",
+      "fallback": "Filtered noise roar",
+      "files": [
+        "./assets/audio/sfx/flame_01.wav"
+      ],
+      "vol": 0.9
+    },
+    "cryo": {
+      "label": "Cryo Freeze Blast",
+      "category": "Weapons",
+      "fallback": "Crystalline harmonic burst",
+      "files": [
+        "./assets/audio/sfx/cryo_01.wav"
+      ],
+      "vol": 1.0
+    },
+    "tesla": {
+      "label": "Tesla Chain Lightning",
+      "category": "Weapons",
+      "fallback": "Triple electric arc crackle",
+      "files": [
+        "./assets/audio/sfx/tesla_01.wav"
+      ],
+      "vol": 1.0
+    },
+    "mine": {
+      "label": "Proximity Mine Arm",
+      "category": "Weapons",
+      "fallback": "Clack + arming beep",
+      "files": [
+        "./assets/audio/sfx/mine_01.wav"
+      ],
+      "vol": 0.85
+    },
+    "dash": {
+      "label": "Turbo Dash Boost",
+      "category": "Weapons",
+      "fallback": "Turbine whoosh",
+      "files": [
+        "./assets/audio/sfx/dash_01.wav"
+      ],
+      "vol": 0.95
+    },
+    "emp": {
+      "label": "EMP Shockwave",
+      "category": "Weapons",
+      "fallback": "Sub drop + phase sweep",
+      "files": [
+        "./assets/audio/sfx/emp_01.wav"
+      ],
+      "vol": 1.0
+    },
+    "teleport": {
+      "label": "Teleport Blink Warp",
+      "category": "Weapons",
+      "fallback": "Dual-layer warp synth",
+      "files": [
+        "./assets/audio/sfx/teleport_01.wav"
+      ],
+      "vol": 1.0
+    },
+    "brick": {
+      "label": "Brick Wall Shatter",
+      "category": "Explosions",
+      "fallback": "Staggered crumble noise",
+      "files": [
+        "./assets/audio/sfx/brick_01.wav",
+        "./assets/audio/sfx/brick_02.wav",
+        "./assets/audio/sfx/brick_03.wav"
+      ],
+      "vol": 0.85
+    },
+    "ricochet": {
+      "label": "Steel Ricochet Zing",
+      "category": "Explosions",
+      "fallback": "High-Q metallic ping",
+      "files": [
+        "./assets/audio/sfx/ricochet_01.wav",
+        "./assets/audio/sfx/ricochet_02.wav"
+      ],
+      "vol": 0.9
+    },
+    "armor_hit": {
+      "label": "Player Armor Impact",
+      "category": "Explosions",
+      "fallback": "Heavy hull thud",
+      "files": [
+        "./assets/audio/sfx/armor_hit_01.wav"
+      ],
+      "vol": 0.95
+    },
+    "shield_ping": {
+      "label": "Energy Shield Deflect",
+      "category": "Explosions",
+      "fallback": "Harmonic shimmer ping",
+      "files": [
+        "./assets/audio/sfx/shield_ping_01.wav"
+      ],
+      "vol": 0.9
+    },
+    "explosion": {
+      "label": "Standard Explosion",
+      "category": "Explosions",
+      "fallback": "Sub shock + roaring tail",
+      "files": [
+        "./assets/audio/sfx/explosion_01.wav",
+        "./assets/audio/sfx/explosion_02.wav",
+        "./assets/audio/sfx/explosion_03.wav"
+      ],
+      "vol": 1.0
+    },
+    "explosion_big": {
+      "label": "Big / Barrel / Boss Boom",
+      "category": "Explosions",
+      "fallback": "Deep fireball + debris rain",
+      "files": [
+        "./assets/audio/sfx/explosion_big_01.wav",
+        "./assets/audio/sfx/explosion_big_02.wav"
+      ],
+      "vol": 1.0
+    },
+    "boss_alarm": {
+      "label": "Boss War-Horn BRAAAM",
+      "category": "Alerts",
+      "fallback": "Synthesized low brass horn",
+      "files": [
+        "./assets/audio/sfx/boss_alarm_01.wav"
+      ],
+      "vol": 1.0
+    },
+    "boss_phase2": {
+      "label": "Boss Phase 2 Surge",
+      "category": "Alerts",
+      "fallback": "Alarm + sub-drop surge",
+      "files": [
+        "./assets/audio/sfx/boss_phase2_01.wav"
+      ],
+      "vol": 1.0
+    },
+    "intro_fanfare": {
+      "label": "Mission Deploy Fanfare (Default)",
+      "category": "Alerts",
+      "fallback": "Original brass-march synth motif",
+      "files": [
+        "./assets/audio/sfx/intro_fanfare_01.wav"
+      ],
+      "vol": 0.95
+    },
+    "intro_01": {
+      "label": "Stage 1 Intro Tune",
+      "category": "Alerts",
+      "fallback": "Deploy fanfare",
+      "files": [
+        "./assets/audio/sfx/intro_01.wav"
+      ],
+      "vol": 0.95
+    },
+    "intro_02": {
+      "label": "Stage 2 Intro Tune",
+      "category": "Alerts",
+      "fallback": "Deploy fanfare",
+      "files": [
+        "./assets/audio/sfx/intro_02.wav"
+      ],
+      "vol": 0.95
+    },
+    "intro_03": {
+      "label": "Stage 3 Intro Tune",
+      "category": "Alerts",
+      "fallback": "Deploy fanfare",
+      "files": [
+        "./assets/audio/sfx/intro_03.wav"
+      ],
+      "vol": 0.95
+    },
+    "intro_04": {
+      "label": "Stage 4 Intro Tune",
+      "category": "Alerts",
+      "fallback": "Deploy fanfare",
+      "files": [
+        "./assets/audio/sfx/intro_04.wav"
+      ],
+      "vol": 0.95
+    },
+    "intro_05": {
+      "label": "Stage 5 Intro Tune",
+      "category": "Alerts",
+      "fallback": "Deploy fanfare",
+      "files": [
+        "./assets/audio/sfx/intro_05.wav"
+      ],
+      "vol": 0.95
+    },
+    "intro_06": {
+      "label": "Stage 6 Intro Tune",
+      "category": "Alerts",
+      "fallback": "Deploy fanfare",
+      "files": [
+        "./assets/audio/sfx/intro_06.wav"
+      ],
+      "vol": 0.95
+    },
+    "intro_07": {
+      "label": "Stage 7 Intro Tune",
+      "category": "Alerts",
+      "fallback": "Deploy fanfare",
+      "files": [
+        "./assets/audio/sfx/intro_07.wav"
+      ],
+      "vol": 0.95
+    },
+    "intro_08": {
+      "label": "Stage 8 Intro Tune",
+      "category": "Alerts",
+      "fallback": "Deploy fanfare",
+      "files": [
+        "./assets/audio/sfx/intro_08.wav"
+      ],
+      "vol": 0.95
+    },
+    "intro_09": {
+      "label": "Stage 9 Intro Tune",
+      "category": "Alerts",
+      "fallback": "Deploy fanfare",
+      "files": [
+        "./assets/audio/sfx/intro_09.wav"
+      ],
+      "vol": 0.95
+    },
+    "intro_10": {
+      "label": "Stage 10 Intro Tune",
+      "category": "Alerts",
+      "fallback": "Deploy fanfare",
+      "files": [
+        "./assets/audio/sfx/intro_10.wav"
+      ],
+      "vol": 0.95
+    },
+    "victory": {
+      "label": "Stage Clear Fanfare",
+      "category": "Alerts",
+      "fallback": "Synth victory fanfare",
+      "files": [
+        "./assets/audio/sfx/victory_01.wav"
+      ],
+      "vol": 1.0
+    },
+    "defeat": {
+      "label": "Game Over / Defeat Sting",
+      "category": "Alerts",
+      "fallback": "Synth descending defeat",
+      "files": [
+        "./assets/audio/sfx/defeat_01.wav"
+      ],
+      "vol": 1.0
+    },
+    "powerup_spawn": {
+      "label": "Supply Crate Spawn",
+      "category": "Alerts",
+      "fallback": "Arpeggio spawn chime",
+      "files": [
+        "./assets/audio/sfx/powerup_spawn_01.wav"
+      ],
+      "vol": 0.72
+    },
+    "powerup_pickup": {
+      "label": "Supply Crate Pickup",
+      "category": "Alerts",
+      "fallback": "Rising chord pickup",
+      "files": [
+        "./assets/audio/sfx/powerup_pickup_01.wav"
+      ],
+      "vol": 0.85
+    },
+    "upgrade": {
+      "label": "Tank Upgrade / Wave Clear",
+      "category": "Alerts",
+      "fallback": "Tier fanfare chord",
+      "files": [
+        "./assets/audio/sfx/upgrade_01.wav"
+      ],
+      "vol": 0.92
+    },
+    "convoy_alert": {
+      "label": "Golden Convoy Alert",
+      "category": "Alerts",
+      "fallback": "High alert arpeggio",
+      "files": [
+        "./assets/audio/sfx/convoy_alert_01.wav"
+      ],
+      "vol": 0.82
+    },
+    "combo_kill": {
+      "label": "Combo Kill Streak",
+      "category": "Alerts",
+      "fallback": "Escalating pitch ping",
+      "files": [
+        "./assets/audio/sfx/combo_kill_01.wav"
+      ],
+      "vol": 0.75
+    },
+    "repair_ping": {
+      "label": "Salvage / Repair Wrench",
+      "category": "Alerts",
+      "fallback": "Metallic clink chime",
+      "files": [
+        "./assets/audio/sfx/repair_ping_01.wav"
+      ],
+      "vol": 0.85
+    },
+    "menu_move": {
+      "label": "Menu Hover Tick",
+      "category": "UI",
+      "fallback": "Soft triangle tick",
+      "files": [
+        "./assets/audio/sfx/menu_move_01.wav"
+      ],
+      "vol": 0.48
+    },
+    "menu_confirm": {
+      "label": "Menu Confirm Click",
+      "category": "UI",
+      "fallback": "Dual-tone confirm chime",
+      "files": [
+        "./assets/audio/sfx/menu_confirm_01.wav"
+      ],
+      "vol": 0.72
+    },
+    "weapon_switch": {
+      "label": "Weapon Cycle Click",
+      "category": "UI",
+      "fallback": "Snap + tone click",
+      "files": [
+        "./assets/audio/sfx/weapon_switch_01.wav"
+      ],
+      "vol": 0.65
+    },
+    "radio_chirp": {
+      "label": "Radio Intercom Chirp",
+      "category": "UI",
+      "fallback": "Dual-tone squelch beep",
+      "files": [
+        "./assets/audio/sfx/radio_chirp_01.wav"
+      ],
+      "vol": 0.8
+    }
+  },
+  "music": {
+    "stage_01": {
+      "label": "Stage 1 Music \u2014 Sunny Fortress",
+      "file": "./assets/audio/music/stage_01.mp3",
+      "prompt": "CC0 FreePD: New Hero in Town (upbeat heroic)"
+    },
+    "stage_02": {
+      "label": "Stage 2 Music \u2014 Desert Canyon",
+      "file": "./assets/audio/music/stage_02.mp3",
+      "prompt": "CC0 FreePD: Comic Game Loop - Mischief (playful upbeat)"
+    },
+    "stage_03": {
+      "label": "Stage 3 Music \u2014 Arctic Nightfall",
+      "file": "./assets/audio/music/stage_03.mp3",
+      "prompt": "CC0 FreePD: Bit Bit Loop (bright arcade)"
+    },
+    "stage_04": {
+      "label": "Stage 4 Music \u2014 Emerald Jungle",
+      "file": "./assets/audio/music/stage_04.mp3",
+      "prompt": "CC0 FreePD: Funky Energy Loop (funky upbeat)"
+    },
+    "stage_05": {
+      "label": "Stage 5 Music \u2014 Volcanic Foundry",
+      "file": "./assets/audio/music/stage_05.mp3",
+      "prompt": "CC0 FreePD: Bar Brawl (rowdy upbeat action)"
+    },
+    "stage_06": {
+      "label": "Stage 6 Music \u2014 Iron Citadel",
+      "file": "./assets/audio/music/stage_06.mp3",
+      "prompt": "CC0 FreePD: Action Strike (energetic action)"
+    },
+    "stage_07": {
+      "label": "Stage 7 Music \u2014 Scorched Dunes",
+      "file": "./assets/audio/music/stage_07.mp3",
+      "prompt": "CC0 FreePD: City Run (fast upbeat chase)"
+    },
+    "stage_08": {
+      "label": "Stage 8 Music \u2014 Glacial Bastion",
+      "file": "./assets/audio/music/stage_08.mp3",
+      "prompt": "CC0 FreePD: And Here We Go (bright momentum)"
+    },
+    "stage_09": {
+      "label": "Stage 9 Music \u2014 Magma Caldera",
+      "file": "./assets/audio/music/stage_09.mp3",
+      "prompt": "CC0 FreePD: Gotta Keep On Movin (driving upbeat)"
+    },
+    "stage_10": {
+      "label": "Stage 10 Music \u2014 Omega Citadel",
+      "file": "./assets/audio/music/stage_10.mp3",
+      "prompt": "CC0 FreePD: Heroic Adventure (triumphant finale)"
+    },
+    "title": {
+      "label": "Title Screen Theme",
+      "file": "./assets/audio/music/title.mp3",
+      "prompt": "Instrumental brass-march tank defense theme, heroic yet slightly satirical, loopable, punchy percussion, no vocals"
+    },
+    "hangar": {
+      "label": "Hangar / Garage Loop",
+      "file": "./assets/audio/music/hangar.mp3",
+      "prompt": "Chill groovy military workshop garage loop, muted bass, light wrench percussion, warm retro synth, no vocals"
+    },
+    "combat_calm": {
+      "label": "Combat Stem (Calm)",
+      "file": "./assets/audio/music/combat_calm.mp3",
+      "prompt": "Tactical arcade tank combat loop, steady bassline, crisp snare groove, tense military espionage vibe, no vocals"
+    },
+    "combat_intense": {
+      "label": "Combat Stem (Intense)",
+      "file": "./assets/audio/music/combat_intense.mp3",
+      "prompt": "Driving industrial-tactical combat loop, heavy bass, urgent military drums, rising brass stabs, no vocals"
+    },
+    "boss": {
+      "label": "Boss Showdown Theme",
+      "file": "./assets/audio/music/boss.mp3",
+      "prompt": "Heavy menacing boss battle soundtrack, low war-horn brass, urgent pounding drums, epic satirical action, no vocals"
+    },
+    "victory": {
+      "label": "Stage Clear Fanfare",
+      "file": "./assets/audio/music/victory.mp3",
+      "prompt": "Short triumphant 6-second brass fanfare with snare roll, satirical military victory sting, no vocals"
+    },
+    "defeat": {
+      "label": "Game Over / Defeat Sting",
+      "file": "./assets/audio/music/defeat.mp3",
+      "prompt": "Short comedic-dramatic 5-second low brass defeat sting, descending tuba, no vocals"
+    }
+  },
+  "voice": {
+    "pip_deploy_01": {
+      "label": "Pip \u2014 Deploy",
+      "speaker": "CMDR. PIP",
+      "voice": "Puck",
+      "file": "./assets/audio/voice/pip_deploy_01.wav",
+      "line": "Eagle statue located. Attempting to look official."
+    },
+    "pip_combo_01": {
+      "label": "Pip \u2014 Combo 3x",
+      "speaker": "CMDR. PIP",
+      "voice": "Puck",
+      "file": "./assets/audio/voice/pip_combo_01.wav",
+      "line": "Put that on the quarterly report! Budget one hundred percent justified!"
+    },
+    "pip_lowhp_01": {
+      "label": "Pip \u2014 Low Armor",
+      "speaker": "CMDR. PIP",
+      "voice": "Puck",
+      "file": "./assets/audio/voice/pip_lowhp_01.wav",
+      "line": "Duct tape holding... mostly! Requesting emergency coffee!"
+    },
+    "pip_hq_01": {
+      "label": "Pip \u2014 HQ Danger",
+      "speaker": "CMDR. PIP",
+      "voice": "Puck",
+      "file": "./assets/audio/voice/pip_hq_01.wav",
+      "line": "Hey! That is a heritage monument! Protect the golden tax write-off!"
+    },
+    "pip_victory_01": {
+      "label": "Pip \u2014 Victory",
+      "speaker": "CMDR. PIP",
+      "voice": "Puck",
+      "file": "./assets/audio/voice/pip_victory_01.wav",
+      "line": "Invoices stamped! The Eagle is safe!"
+    },
+    "mags_deploy_01": {
+      "label": "Mags \u2014 Co-op Join",
+      "speaker": "LT. MAGS",
+      "voice": "Kore",
+      "file": "./assets/audio/voice/mags_deploy_01.wav",
+      "line": "Shotgun on the right flank, rookie. Taxpayer dollars working overtime!"
+    },
+    "brick_hq_01": {
+      "label": "Brick \u2014 Taunt",
+      "speaker": "COMMANDANT BRICK",
+      "voice": "Charon",
+      "file": "./assets/audio/voice/brick_hq_01.wav",
+      "line": "Nice Eagle statue. Mine now! Send out the expensive one!"
+    },
+    "boss_intro_01": {
+      "label": "Boss \u2014 Intro",
+      "speaker": "BOSS GENERAL",
+      "voice": "Fenrir",
+      "file": "./assets/audio/voice/boss_intro_01.wav",
+      "line": "My rims cost more than your whole sector! Form ten-forty BOOM approved!"
+    },
+    "boss_phase2_01": {
+      "label": "Boss \u2014 Phase 2",
+      "speaker": "BOSS GENERAL",
+      "voice": "Fenrir",
+      "file": "./assets/audio/voice/boss_phase2_01.wav",
+      "line": "Overtime authorized! You scratched the leased paint!"
+    }
+  },
+  "portraits": {
+    "pip_neutral": {
+      "label": "Cmdr. Pip \u2014 Neutral",
+      "file": "./assets/portraits/pip_neutral.png",
+      "fallback": "Inline SVG"
+    },
+    "pip_smug": {
+      "label": "Cmdr. Pip \u2014 Smug",
+      "file": "./assets/portraits/pip_smug.png",
+      "fallback": "Inline SVG"
+    },
+    "pip_alarmed": {
+      "label": "Cmdr. Pip \u2014 Alarmed",
+      "file": "./assets/portraits/pip_alarmed.png",
+      "fallback": "Inline SVG"
+    },
+    "pip_cheering": {
+      "label": "Cmdr. Pip \u2014 Cheering",
+      "file": "./assets/portraits/pip_cheering.png",
+      "fallback": "Inline SVG"
+    },
+    "mags_neutral": {
+      "label": "Lt. Mags \u2014 Neutral",
+      "file": "./assets/portraits/mags_neutral.png",
+      "fallback": "Inline SVG"
+    },
+    "mags_smug": {
+      "label": "Lt. Mags \u2014 Smug",
+      "file": "./assets/portraits/mags_smug.png",
+      "fallback": "Inline SVG"
+    },
+    "brick_neutral": {
+      "label": "Commandant Brick \u2014 Idle",
+      "file": "./assets/portraits/brick_neutral.png",
+      "fallback": "Inline SVG"
+    },
+    "brick_smug": {
+      "label": "Commandant Brick \u2014 Smug",
+      "file": "./assets/portraits/brick_smug.png",
+      "fallback": "Inline SVG"
+    },
+    "brick_alarmed": {
+      "label": "Commandant Brick \u2014 Panic",
+      "file": "./assets/portraits/brick_alarmed.png",
+      "fallback": "Inline SVG"
+    },
+    "boss_generic": {
+      "label": "Boss General \u2014 Neutral",
+      "file": "./assets/portraits/boss_neutral.png",
+      "fallback": "Inline SVG"
+    },
+    "boss_enraged": {
+      "label": "Boss General \u2014 Enraged",
+      "file": "./assets/portraits/boss_enraged.png",
+      "fallback": "Inline SVG"
+    }
+  },
+  "textures": {
+    "brick": {
+      "label": "Brick Wall (Tileable)",
+      "file": "./assets/textures/brick.png",
+      "fallback": "Procedural canvas texture"
+    },
+    "concrete": {
+      "label": "Concrete Wall (Tileable)",
+      "file": "./assets/textures/concrete.png",
+      "fallback": "Procedural canvas texture"
+    },
+    "steel": {
+      "label": "Riveted Steel (Tileable)",
+      "file": "./assets/textures/steel.png",
+      "fallback": "Procedural canvas texture"
+    },
+    "ground_fortress": {
+      "label": "Fortress Ground (Tileable)",
+      "file": "./assets/textures/ground_fortress.png",
+      "fallback": "Procedural canvas texture"
+    },
+    "ground_desert": {
+      "label": "Desert Ground (Tileable)",
+      "file": "./assets/textures/ground_desert.png",
+      "fallback": "Procedural canvas texture"
+    },
+    "ground_arctic": {
+      "label": "Arctic Ground (Tileable)",
+      "file": "./assets/textures/ground_arctic.png",
+      "fallback": "Procedural canvas texture"
+    },
+    "ground_jungle": {
+      "label": "Jungle Ground (Tileable)",
+      "file": "./assets/textures/ground_jungle.png",
+      "fallback": "Procedural canvas texture"
+    },
+    "ground_volcano": {
+      "label": "Volcano Ground (Tileable)",
+      "file": "./assets/textures/ground_volcano.png",
+      "fallback": "Procedural canvas texture"
+    },
+    "ground_citadel": {
+      "label": "Citadel Ground (Tileable)",
+      "file": "./assets/textures/ground_citadel.png",
+      "fallback": "Procedural canvas texture"
+    },
+    "wall_stone": {
+      "label": "Limestone Battlement Wall (OP-01)",
+      "file": "./assets/textures/wall_stone.png",
+      "fallback": "Brick texture"
+    },
+    "wall_sandstone": {
+      "label": "Terracotta Sandstone Wall (OP-02)",
+      "file": "./assets/textures/wall_sandstone.png",
+      "fallback": "Brick texture"
+    },
+    "wall_ice": {
+      "label": "Glacial Ice Block Wall (OP-03)",
+      "file": "./assets/textures/wall_ice.png",
+      "fallback": "Brick texture"
+    },
+    "wall_temple": {
+      "label": "Emerald Jungle Temple Wall (OP-04)",
+      "file": "./assets/textures/wall_temple.png",
+      "fallback": "Brick texture"
+    },
+    "wall_obsidian": {
+      "label": "Volcanic Obsidian Magma Wall (OP-05)",
+      "file": "./assets/textures/wall_obsidian.png",
+      "fallback": "Brick texture"
+    },
+    "wall_citadel": {
+      "label": "Riveted Citadel Armor Wall (OP-06)",
+      "file": "./assets/textures/wall_citadel.png",
+      "fallback": "Brick texture"
+    }
+  },
+  "art": {
+    "title_hero": {
+      "label": "Title Screen Key Art (Nano Banana)",
+      "file": "./assets/art/title_hero.png",
+      "fallback": "Live 3D arena backdrop"
+    },
+    "victory_hero": {
+      "label": "Victory AAR Banner (Nano Banana)",
+      "file": "./assets/art/victory_hero.png",
+      "fallback": "Dark gradient backdrop"
+    },
+    "ref_hero_gold": {
+      "label": "3D Ref: Hero Golden Tank (TRELLIS)",
+      "file": "./assets/art/refs/hero_gold_tank_ref.png",
+      "fallback": "Generate via Nano Banana"
+    },
+    "ref_arctic_boss": {
+      "label": "3D Ref: Frost Titan Boss (TRELLIS)",
+      "file": "./assets/art/refs/arctic_boss_ref.png",
+      "fallback": "Generate via Nano Banana"
+    },
+    "ref_sniper_tank": {
+      "label": "3D Ref: Rail Sniper Tank (TRELLIS)",
+      "file": "./assets/art/refs/sniper_tank_ref.png",
+      "fallback": "Generate via Nano Banana"
+    }
+  },
+  "models": {
+    "cartoon_tank": {
+      "label": "Cartoon Tank (CC0 PBR)",
+      "file": "./assets/models/cartoon_tank.glb",
+      "fallback": "Procedural tankHull"
+    },
+    "ww_tank": {
+      "label": "Vintage WW Tank (CC0 PBR)",
+      "file": "./assets/models/ww_tank.glb",
+      "fallback": "Procedural tankHullRoyal"
+    },
+    "lowpoly_tank": {
+      "label": "Modern MBT Tank (CC0 PBR)",
+      "file": "./assets/models/lowpoly_tank.glb",
+      "fallback": "Procedural tankHullFast"
+    },
+    "hover_tank": {
+      "label": "Sci-Fi Hover Tank (CC0 PBR)",
+      "file": "./assets/models/hover_tank.glb",
+      "fallback": "Procedural tankHullFast"
+    },
+    "spider_boss": {
+      "label": "Spider Tank Mech Boss (CC0)",
+      "file": "./assets/models/spider_boss.glb",
+      "fallback": "Procedural boss hull + kit"
+    },
+    "golden_eagle": {
+      "label": "Golden Eagle HQ (CC0 PBR)",
+      "file": "./assets/models/golden_eagle.glb",
+      "fallback": "Procedural eagleHQ"
+    },
+    "rubber_duck": {
+      "label": "Rubber Duck Topper (CC0 PBR)",
+      "file": "./assets/models/rubber_duck.glb",
+      "fallback": "Procedural topperDuck"
+    },
+    "red_barrel": {
+      "label": "Red Oil Drum Barrel (CC0 PBR)",
+      "file": "./assets/models/red_barrel.glb",
+      "fallback": "Procedural barrel"
+    },
+    "wooden_crate": {
+      "label": "Wooden Supply Crate (CC0 PBR)",
+      "file": "./assets/models/wooden_crate.glb",
+      "fallback": "Procedural propCrate"
+    },
+    "scifi_crate": {
+      "label": "Sci-Fi Cargo Crate (CC0 PBR)",
+      "file": "./assets/models/scifi_crate.glb",
+      "fallback": "Procedural propCrate"
+    },
+    "concrete_bunker": {
+      "label": "Concrete Bunker (CC0 PBR)",
+      "file": "./assets/models/concrete_bunker.glb",
+      "fallback": "Procedural factoryOuter"
+    },
+    "cartoon_cactus": {
+      "label": "Desert Cactus (CC0 PBR)",
+      "file": "./assets/models/cartoon_cactus.glb",
+      "fallback": "Procedural biomeSpire"
+    },
+    "laser_turret": {
+      "label": "Sci-Fi Laser Turret (CC0 PBR)",
+      "file": "./assets/models/laser_turret.glb",
+      "fallback": "Procedural factoryOuter"
+    },
+    "battle_robot": {
+      "label": "Battle Robot Mech Boss (CC0)",
+      "file": "./assets/models/battle_robot.glb",
+      "fallback": "Spider Tank Mech"
+    },
+    "q_tank1": {
+      "label": "Quaternius Tank 1 (CC0 spare)",
+      "file": "./assets/models/q_tank1.glb",
+      "fallback": "Spare multi-part tank"
+    },
+    "q_tank2": {
+      "label": "Quaternius Tank 2 (CC0 spare)",
+      "file": "./assets/models/q_tank2.glb",
+      "fallback": "Spare multi-part tank"
+    },
+    "q_tank3": {
+      "label": "Quaternius Tank 3 (CC0 spare)",
+      "file": "./assets/models/q_tank3.glb",
+      "fallback": "Spare multi-part tank"
+    },
+    "q_tank4": {
+      "label": "Quaternius Tank 4 (CC0 spare)",
+      "file": "./assets/models/q_tank4.glb",
+      "fallback": "Spare multi-part tank"
+    },
+    "mod_hull_surplus": {
+      "label": "Blender: Hull \u2014 MK I Surplus",
+      "file": "./assets/models/modular/hull_surplus.glb",
+      "fallback": "Procedural tankHull"
+    },
+    "mod_hull_wedge": {
+      "label": "Blender: Hull \u2014 Scout Wedge",
+      "file": "./assets/models/modular/hull_wedge.glb",
+      "fallback": "Procedural tankHullFast"
+    },
+    "mod_hull_heavy": {
+      "label": "Blender: Hull \u2014 Heavy Brawler",
+      "file": "./assets/models/modular/hull_heavy.glb",
+      "fallback": "Procedural tankHullHeavy"
+    },
+    "mod_hull_royal": {
+      "label": "Blender: Hull \u2014 Royal Gilded",
+      "file": "./assets/models/modular/hull_royal.glb",
+      "fallback": "Procedural tankHullRoyal"
+    },
+    "mod_tracks_std": {
+      "label": "Blender: Tracks \u2014 Standard",
+      "file": "./assets/models/modular/tracks_std.glb",
+      "fallback": "Procedural tankTracks"
+    },
+    "mod_tracks_wide": {
+      "label": "Blender: Tracks \u2014 Wide Tundra",
+      "file": "./assets/models/modular/tracks_wide.glb",
+      "fallback": "Procedural tankTracks"
+    },
+    "mod_tracks_fast": {
+      "label": "Blender: Tracks \u2014 Sprint Rollers",
+      "file": "./assets/models/modular/tracks_fast.glb",
+      "fallback": "Procedural tankTracks"
+    },
+    "mod_tracks_spiked": {
+      "label": "Blender: Tracks \u2014 Spiked Siege",
+      "file": "./assets/models/modular/tracks_spiked.glb",
+      "fallback": "Procedural tankTracks"
+    },
+    "mod_armor_sandbags": {
+      "label": "Blender: Armor \u2014 Sandbags",
+      "file": "./assets/models/modular/armor_sandbags.glb",
+      "fallback": "None"
+    },
+    "mod_armor_era": {
+      "label": "Blender: Armor \u2014 ERA Bricks",
+      "file": "./assets/models/modular/armor_era.glb",
+      "fallback": "None"
+    },
+    "mod_armor_skirts": {
+      "label": "Blender: Armor \u2014 Brass Skirts",
+      "file": "./assets/models/modular/armor_skirts.glb",
+      "fallback": "None"
+    },
+    "mod_turret_std": {
+      "label": "Blender: Turret \u2014 Cast Dome",
+      "file": "./assets/models/modular/turret_std.glb",
+      "fallback": "Procedural tankTurret"
+    },
+    "mod_turret_scout": {
+      "label": "Blender: Turret \u2014 Optics Wedge",
+      "file": "./assets/models/modular/turret_scout.glb",
+      "fallback": "Procedural tankTurret"
+    },
+    "mod_turret_siege": {
+      "label": "Blender: Turret \u2014 Siege Bustle",
+      "file": "./assets/models/modular/turret_siege.glb",
+      "fallback": "Procedural tankTurret"
+    },
+    "mod_turret_royal": {
+      "label": "Blender: Turret \u2014 Apex Royal",
+      "file": "./assets/models/modular/turret_royal.glb",
+      "fallback": "Procedural tankTurret"
+    },
+    "mod_barrel_single": {
+      "label": "Blender: Barrel \u2014 Classic 75mm",
+      "file": "./assets/models/modular/barrel_single.glb",
+      "fallback": "Procedural tankBarrel"
+    },
+    "mod_barrel_long": {
+      "label": "Blender: Barrel \u2014 Rail Sniper",
+      "file": "./assets/models/modular/barrel_long.glb",
+      "fallback": "Procedural tankBarrelLong"
+    },
+    "mod_barrel_mortar": {
+      "label": "Blender: Barrel \u2014 Siege Mortar",
+      "file": "./assets/models/modular/barrel_mortar.glb",
+      "fallback": "Procedural tankBarrelMortar"
+    },
+    "mod_barrel_twin": {
+      "label": "Blender: Barrel \u2014 Twin Heavy",
+      "file": "./assets/models/modular/barrel_twin.glb",
+      "fallback": "Procedural tankBarrelTwin"
+    },
+    "mod_enemy_scout": {
+      "label": "Blender: Enemy \u2014 Scout Buggy",
+      "file": "./assets/models/modular/enemy_scout.glb",
+      "fallback": "Cartoon Tank GLB"
+    },
+    "mod_enemy_mortar": {
+      "label": "Blender: Enemy \u2014 Demo Mortar",
+      "file": "./assets/models/modular/enemy_mortar.glb",
+      "fallback": "Cartoon Tank GLB"
+    },
+    "mod_enemy_engineer": {
+      "label": "Blender: Enemy \u2014 Engineer Rig",
+      "file": "./assets/models/modular/enemy_engineer.glb",
+      "fallback": "Cartoon Tank GLB"
+    },
+    "mod_enemy_convoy": {
+      "label": "Blender: Enemy \u2014 Loot Convoy",
+      "file": "./assets/models/modular/enemy_convoy.glb",
+      "fallback": "Cartoon Tank GLB"
+    },
+    "mod_enemy_sniper": {
+      "label": "Blender: Enemy \u2014 Rail Sniper",
+      "file": "./assets/models/modular/enemy_sniper.glb",
+      "fallback": "LowPoly Tank GLB"
+    },
+    "mod_enemy_shielder": {
+      "label": "Blender: Enemy \u2014 Shieldbearer",
+      "file": "./assets/models/modular/enemy_shielder.glb",
+      "fallback": "Hover Tank GLB"
+    }
+  }
+}

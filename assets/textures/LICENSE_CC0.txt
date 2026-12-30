@@ -1,0 +1,14 @@
+DEFENSE BUDGET — Texture Assets (CC0 1.0 + Nano Banana)
+=======================================================
+
+- steel.png            : Generated via Nano Banana (riveted gunmetal armor plate, 512x512)
+- brick.png            : Poly Haven CC0 1.0 (brick_wall_001)
+- concrete.png         : Poly Haven CC0 1.0 (concrete_wall_001)
+- ground_fortress.png  : Poly Haven CC0 1.0 (mossy_cobblestone)
+- ground_desert.png    : Poly Haven CC0 1.0 (aerial_sand)
+- ground_arctic.png    : Poly Haven CC0 1.0 (snow_02)
+- ground_jungle.png    : Poly Haven CC0 1.0 (forest_ground_04)
+- ground_volcano.png   : Poly Haven CC0 1.0 (volcanic_rock_tiles)
+- ground_citadel.png   : Poly Haven CC0 1.0 (metal_plate_02)
+
+All Poly Haven textures are CC0 1.0 Public Domain (commercial use & Steam safe, zero attribution required).

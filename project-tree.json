@@ -1,0 +1,312 @@
+{
+  "displayName": "DEFENSE BUDGET (battle-tank-3d)",
+  "tagline": "800 billion for ONE tank — Steam-quality toy-diorama 3D tank defense",
+  "status": "In Progress",
+  "phase": "Build ?v=40 · Craft Pass",
+  "accentColor": "#f59e0b",
+  "links": [
+    {
+      "category": "Release Bundle",
+      "label": "itch.io HTML5 Upload Bundle (battle-tank-3d-itch.zip)",
+      "path": "dist/battle-tank-3d-itch.zip",
+      "note": "45 MB self-contained HTML5 zip ready for itch.io browser play (159 files, relative paths verified)."
+    }
+  ],
+  "approach": {
+    "goal": "Elevate the playable prototype into a Steam Launch Ready indie game passing the Steam Skeptic Test ($9.99–$14.99 value, 2+ hrs replayability).",
+    "constraints": [
+      "Work section-by-section through STEAM_MASTER_PLAN.md; verify each section live before checking it off.",
+      "Lock ONE cohesive 'painted miniature toy-diorama military satire' style sheet before bulk art generation.",
+      "Keep all IP original to DEFENSE BUDGET (no legacy Battle City / Iron Eagle / NES wording).",
+      "Honor CC0 audio attribution (LICENSE_CC0.txt) and prepare honest Steamworks AI Content Disclosure before store launch."
+    ],
+    "nextSlice": "Generate the Master Style Reference Sheet in Imagen/Whisk, finish #4 Hero Tank & #11 Adaptive Music stems, then polish #5 Enemy AI & #6 Bosses.",
+    "verifyCommands": [
+      "python3 -m http.server 8080",
+      "ls -la \"assets/audio/sfx\""
+    ],
+    "anchorFiles": [
+      "STEAM_MASTER_PLAN.md",
+      "assets.html",
+      "index.html",
+      "styles.css"
+    ]
+  },
+  "branches": [
+    {
+      "id": "ip-narrative",
+      "name": "IP, Humor & Campaign Narrative",
+      "kind": "roadmap",
+      "status": "in_progress",
+      "summary": "Sections #1–#3: Original IP locked (10/10), character humor done (10/10), story arc pending.",
+      "tasks": [
+        {
+          "id": "ip-hook",
+          "title": "#1 Original IP, Identity & Store Hook (10/10)",
+          "status": "done",
+          "owner": "Antigravity",
+          "priority": "P0",
+          "notes": "Purged legacy references, locked DEFENSE BUDGET branding & brass-march motif."
+        },
+        {
+          "id": "char-humor",
+          "title": "#2 Main Character, Personality & Humor (10/10)",
+          "status": "done",
+          "owner": "Antigravity",
+          "priority": "P1",
+          "notes": "Cmdr. Pip, Lt. Mags, Commandant Brick banter implemented."
+        },
+        {
+          "id": "lore-arc",
+          "title": "#3 Lore, Story Arc & Mission Progression (Act I–III)",
+          "status": "pending",
+          "owner": "Gemini",
+          "priority": "P1",
+          "notes": "Draft mission briefings and Act I/II/III comic-panel beats outside Antigravity."
+        }
+      ]
+    },
+    {
+      "id": "gameplay-combat",
+      "name": "Gameplay, Combat, Bosses & Juice",
+      "kind": "roadmap",
+      "status": "in_progress",
+      "summary": "Sections #4–#9 & #12–#14: Core tank feel, enemies, bosses, arsenal, terrain, hangar & HUD.",
+      "tasks": [
+        {
+          "id": "hero-tank",
+          "title": "#4 Hero Tank Model, Upgrades & Customization (8/10)",
+          "status": "in_progress",
+          "owner": "Antigravity",
+          "priority": "P0"
+        },
+        {
+          "id": "enemy-roster",
+          "title": "#5 Enemy Roster, Readability & AI Behavior (5/10)",
+          "status": "pending",
+          "owner": "Antigravity",
+          "priority": "P0"
+        },
+        {
+          "id": "bosses",
+          "title": "#6 Bosses — Visuals, Multi-Phase Mechanics & Killcam (6/10)",
+          "status": "pending",
+          "owner": "Antigravity",
+          "priority": "P0"
+        },
+        {
+          "id": "weapons-balance",
+          "title": "#7 Weapons, Arsenal Synergy & Balance (6/10)",
+          "status": "pending",
+          "owner": "Antigravity",
+          "priority": "P0"
+        },
+        {
+          "id": "juice-cameras",
+          "title": "#8 Movement, Cameras, Cockpit & Game Feel (6/10)",
+          "status": "pending",
+          "owner": "Antigravity",
+          "priority": "P0"
+        },
+        {
+          "id": "hud-onboarding",
+          "title": "#14 Menus, HUD, Onboarding & Typography (8.5/10)",
+          "status": "in_progress",
+          "owner": "Antigravity",
+          "priority": "P0"
+        }
+      ]
+    },
+    {
+      "id": "visual-art",
+      "name": "Visual Art Pipeline & Shaders",
+      "kind": "roadmap",
+      "status": "pending",
+      "summary": "Sections #10 & #19 Visuals: Toy-diorama style sheet, portraits, PBR textures, skyboxes, capsules.",
+      "tasks": [
+        {
+          "id": "style-sheet",
+          "title": "Master Style Reference Sheet (toy-diorama satire)",
+          "status": "pending",
+          "owner": "Imagen / Whisk",
+          "priority": "P0"
+        },
+        {
+          "id": "portraits",
+          "title": "Character & 10 Boss General painted alpha portraits",
+          "status": "pending",
+          "owner": "Imagen / Whisk",
+          "priority": "P0"
+        },
+        {
+          "id": "pbr-textures",
+          "title": "Tileable 3D PBR terrain/brick/steel textures & bump maps",
+          "status": "pending",
+          "owner": "Imagen / Whisk",
+          "priority": "P0"
+        },
+        {
+          "id": "skyboxes-cutscenes",
+          "title": "Biome skyboxes, comic panels & Steam capsules",
+          "status": "pending",
+          "owner": "Imagen / Whisk",
+          "priority": "P0"
+        },
+        {
+          "id": "motion-stingers",
+          "title": "Animated title & boss intro motion stingers",
+          "status": "pending",
+          "owner": "Flow / Veo",
+          "priority": "P1"
+        },
+        {
+          "id": "wire-shaders",
+          "title": "#10 Wire PBR materials, skyboxes & diorama shaders in code",
+          "status": "pending",
+          "owner": "Antigravity",
+          "priority": "P0"
+        }
+      ]
+    },
+    {
+      "id": "audio-pipeline",
+      "name": "Audio, Foley, Music & Radio Voices",
+      "kind": "roadmap",
+      "status": "in_progress",
+      "summary": "Sections #11 & #19 Audio: 21/21 CC0 SFX loaded; multi-stem music & TTS radio voices pending.",
+      "tasks": [
+        {
+          "id": "cc0-sfx",
+          "title": "31 CC0 WAVs mastered & wired (21/21 SFX slots loaded)",
+          "status": "done",
+          "owner": "Antigravity",
+          "priority": "P0",
+          "notes": "Round-robin variations + ±6% pitch jitter active in assets/audio/sfx/."
+        },
+        {
+          "id": "dsp-foley",
+          "title": "#11 Layered DSP Foley Engine & stereo panning (9/10)",
+          "status": "in_progress",
+          "owner": "Antigravity",
+          "priority": "P0"
+        },
+        {
+          "id": "music-stems",
+          "title": "6 original adaptive soundtrack loops (Lyria / MusicFX)",
+          "status": "pending",
+          "owner": "Lyria / MusicFX",
+          "priority": "P0"
+        },
+        {
+          "id": "radio-voices",
+          "title": "Spoken radio lines for Pip, Mags, Brick & Bosses",
+          "status": "pending",
+          "owner": "Gemini TTS",
+          "priority": "P1"
+        }
+      ]
+    },
+    {
+      "id": "coop-steam-launch",
+      "name": "Map Editor, Co-op & Steam Launch",
+      "kind": "roadmap",
+      "status": "pending",
+      "summary": "Sections #15–#18: Workshop foundation, P2P co-op, Steamworks standards & demo polish gate.",
+      "tasks": [
+        {
+          "id": "map-editor",
+          "title": "#15 Map Editor & Steam Workshop JSON foundation (6/10)",
+          "status": "pending",
+          "owner": "Antigravity",
+          "priority": "P2"
+        },
+        {
+          "id": "coop-p2p",
+          "title": "#16 Split-Screen & Online Co-op P2P Relay (4/10)",
+          "status": "pending",
+          "owner": "Antigravity",
+          "priority": "P1"
+        },
+        {
+          "id": "steamworks-a11y",
+          "title": "#17 PC / Steamworks Standards & Accessibility (3/10)",
+          "status": "pending",
+          "owner": "Antigravity",
+          "priority": "P1"
+        },
+        {
+          "id": "steam-disclosure",
+          "title": "#18 Steam Store Copy, Demo Gate & AI Content Disclosure",
+          "status": "pending",
+          "owner": "Gemini",
+          "priority": "P2"
+        }
+      ]
+    }
+  ],
+  "outsource": [
+    {
+      "id": "bt-style-sheet",
+      "title": "Master Style Reference Sheet (Toy-Diorama Satire)",
+      "tool": "Imagen / Whisk",
+      "status": "pending",
+      "targetPath": "assets/art/style_reference_sheet.png",
+      "reason": "Locks one cohesive art direction outside Antigravity before generating dozens of assets.",
+      "prompt": "Create a game art direction style reference sheet for 'DEFENSE BUDGET', a satirical 3D toy-diorama tank defense game. Palette: brushed dark gunmetal (#0c0e14), tax-audit brass gold (#ffc857), hazard stripe yellow/charcoal, tactical cyan (#38e8ff) over sunlit miniature terracotta and desert biomes. Painted miniature model aesthetic, subtle wear, crisp readable silhouettes, playful military satire tone. Show swatches, surface materials, tank silhouette, and portrait brushwork."
+    },
+    {
+      "id": "bt-portraits",
+      "title": "Character & Boss Portraits (Clean Alpha PNGs)",
+      "tool": "Imagen / Whisk",
+      "status": "pending",
+      "targetPath": "assets/art/portraits/",
+      "reason": "Generate 20+ painted expression portraits cheaply in Whisk/Imagen instead of iterating SVG/canvas code.",
+      "prompt": "Painted miniature toy-diorama style character portrait bust of Cmdr. Pip, an overconfident tiny tank commander wearing an oversized brass-trimmed helmet and goggles, expression: SMUG. Bold readable silhouette, warm sunlit rim light, subtle painted brush texture, isolated on flat chroma-clean background for alpha cutout. Match DEFENSE BUDGET palette (#0c0e14, #ffc857, #38e8ff)."
+    },
+    {
+      "id": "bt-pbr-textures",
+      "title": "Tileable PBR World & Arena Textures",
+      "tool": "Imagen / Whisk",
+      "status": "pending",
+      "targetPath": "assets/textures/",
+      "reason": "Seamless painted textures outperform procedural canvas fills and save coding tokens.",
+      "prompt": "Seamless tileable top-down game texture of weathered miniature terracotta brick wall for a painted toy-diorama tank arena. Crisp mortar grooves, warm sunlit clay tones, subtle soot smudges and chipped corners, no directional shadows, PBR albedo map style, 1024x1024."
+    },
+    {
+      "id": "bt-flow-stingers",
+      "title": "Boss Intro & Title Motion Stinger Clips",
+      "tool": "Flow / Veo",
+      "status": "pending",
+      "targetPath": "assets/video/",
+      "reason": "Use Flow/Veo for cinematic micro-stingers while keeping the Steam trailer grounded in real gameplay.",
+      "prompt": "4-second stylized miniature toy-diorama camera push-in toward a tiny gleaming brass Eagle statue defended by one absurdly over-engineered tank on a sunlit desert tabletop fortress. Dramatic golden hour dust motes, satirical heroic mood, smooth slow dolly, no text overlays."
+    },
+    {
+      "id": "bt-music-stems",
+      "title": "6 Multi-Stem Adaptive Soundtrack Loops",
+      "tool": "Lyria / MusicFX",
+      "status": "pending",
+      "targetPath": "assets/audio/music/",
+      "reason": "Real instrumental stems massively beat WebAudio oscillators with zero code bloat.",
+      "prompt": "Seamless 60-second loopable instrumental game track: satirical brass-march tank theme in D minor resolving to heroic F major. Punchy snare snaps, cheeky tuba bassline, warm retro-military brass, toy-diorama adventure energy. Clean studio mix, loop-friendly ending. Variants needed: Title Brass-March, Hangar Chill Garage, Combat Calm, Combat Intense, Boss Heavy Showdown, Victory/Defeat sting."
+    },
+    {
+      "id": "bt-radio-tts",
+      "title": "Spoken Radio Voice Lines (Pip, Mags, Brick & Bosses)",
+      "tool": "Gemini TTS",
+      "status": "pending",
+      "targetPath": "assets/audio/voices/",
+      "reason": "Generate all funny spoken lines in TTS batch, then Antigravity applies the vintage tank-helm bandpass filter once.",
+      "prompt": "Voice line pack for satirical tank game DEFENSE BUDGET (dry comedic military radio delivery, crisp pacing, 1.5–4s each): Cmdr. Pip: 'Relax! Eight hundred billion bought us a very sturdy cupholder.' Lt. Mags: 'Rail laser primed—accounting is going to cry.' Commandant Brick: 'Your golden pigeon is mine, budget boy!'"
+    },
+    {
+      "id": "bt-lore-steam",
+      "title": "Act I–III Story Script & Steam Store Copy + AI Disclosure",
+      "tool": "Gemini",
+      "status": "pending",
+      "targetPath": "docs/campaign_and_store_copy.md",
+      "reason": "Long-form humor, lore beats, and Steam marketing copy burn unnecessary Antigravity coding tokens.",
+      "prompt": "Write a concise Act I / II / III comedic campaign outline (after OP-03, OP-07, OP-10) for 'DEFENSE BUDGET — 800 billion for ONE tank', plus 3 short Steam store page feature blurbs, an elevator pitch, and an honest Steamworks AI Content Disclosure draft covering generated portraits, textures, music, and radio TTS."
+    }
+  ]
+}

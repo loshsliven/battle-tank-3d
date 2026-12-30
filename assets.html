@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DEFENSE BUDGET — Live Asset Monitor</title>
+  <style>
+    :root {
+      --bg: #090c12;
+      --panel: #111622;
+      --panel-2: #161d2c;
+      --border: #263147;
+      --text: #e6ecf5;
+      --muted: #8b98b2;
+      --amber: #ffc857;
+      --cyan: #38e8ff;
+      --green: #4ade80;
+      --red: #ff6b6b;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(circle at 12% 0%, rgba(255, 200, 87, 0.08), transparent 36%),
+        radial-gradient(circle at 90% 10%, rgba(56, 232, 255, 0.07), transparent 38%),
+        var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      padding: 20px 22px 48px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+    .brand { display: flex; flex-direction: column; gap: 4px; }
+    .kicker {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      color: var(--amber);
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: 0;
+      font-size: 22px;
+      letter-spacing: 0.04em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .sub {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    button, .btn-link {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      padding: 8px 13px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: border-color 0.15s, background 0.15s, transform 0.08s;
+    }
+    button:hover, .btn-link:hover { border-color: var(--amber); background: #1c2538; }
+    button:active { transform: translateY(1px); }
+    button.primary {
+      background: var(--amber);
+      color: #141008;
+      border-color: var(--amber);
+    }
+    button.primary:hover { background: #ffd57a; }
+    button.small { padding: 5px 9px; font-size: 11px; }
+    button.cyan { border-color: rgba(56, 232, 255, 0.45); color: var(--cyan); }
+    button.cyan:hover { border-color: var(--cyan); background: rgba(56, 232, 255, 0.1); }
+    button.green { border-color: rgba(74, 222, 128, 0.45); color: var(--green); }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    .kpi-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+    .kpi-val {
+      font-family: var(--mono);
+      font-size: 24px;
+      font-weight: 700;
+      margin-top: 4px;
+    }
+    .kpi-val.green { color: var(--green); }
+    .kpi-val.amber { color: var(--amber); }
+    .kpi-val.cyan  { color: var(--cyan); }
+
+    .progress-wrap {
+      height: 8px;
+      background: #141a26;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 18px;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--amber), var(--green));
+      transition: width 0.25s ease;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    .pill {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .pill.active {
+      background: rgba(255, 200, 87, 0.14);
+      border-color: var(--amber);
+      color: var(--amber);
+    }
+    input[type="search"] {
+      margin-left: auto;
+      min-width: 210px;
+      flex: 1 1 210px;
+      max-width: 320px;
+      padding: 7px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 12px;
+      outline: none;
+    }
+    input[type="search"]:focus { border-color: var(--cyan); }
+
+    section {
+      margin-bottom: 24px;
+    }
+    section h2 {
+      font-family: var(--mono);
+      font-size: 13px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0 0 10px;
+    }
+    section h2 span.count {
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 10px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--amber);
+      border-radius: 8px;
+      padding: 12px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .card.loaded { border-left-color: var(--green); }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .card-title { font-size: 14px; font-weight: 650; }
+    .card-key { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+    .badge {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding: 3px 7px;
+      border-radius: 4px;
+      white-space: nowrap;
+      text-transform: uppercase;
+    }
+    .badge.loaded {
+      background: rgba(74, 222, 128, 0.14);
+      color: var(--green);
+      border: 1px solid rgba(74, 222, 128, 0.45);
+    }
+    .badge.partial {
+      background: rgba(56, 232, 255, 0.14);
+      color: var(--cyan);
+      border: 1px solid rgba(56, 232, 255, 0.45);
+    }
+    .badge.missing {
+      background: rgba(255, 200, 87, 0.12);
+      color: var(--amber);
+      border: 1px solid rgba(255, 200, 87, 0.4);
+    }
+    .meta {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+    .files-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+    .file-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      background: #0c1018;
+      border: 1px solid #1d2638;
+      border-radius: 4px;
+      padding: 5px 7px;
+      color: var(--muted);
+      overflow: hidden;
+    }
+    .file-row-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .file-row-top button {
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+    .file-row audio {
+      width: 100%;
+      height: 28px;
+      filter: invert(0.88) hue-rotate(180deg);
+    }
+    .audio-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .audio-bar label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .audio-bar select, .audio-bar input[type="range"] {
+      accent-color: var(--amber);
+    }
+    .audio-bar select {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 4px 8px;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+    .file-row.ok { color: var(--green); border-color: rgba(74, 222, 128, 0.3); }
+    .file-path {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .preview-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .thumb {
+      width: 54px;
+      height: 54px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #0c1018;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .note {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 9px 12px;
+      margin-top: 10px;
+    }
+    #toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      background: var(--panel-2);
+      border: 1px solid var(--amber);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 9px 14px;
+      border-radius: 6px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+    #toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="kicker">DEFENSE BUDGET · LIVE ASSET MONITOR</div>
+      <h1>Project Assets &amp; Fallback Dashboard</h1>
+      <div class="sub">Source: <code>./assets/audio/manifest.json</code> · Folder: <code>/home/loshkotel/.gemini/antigravity/scratch/battle-tank-3d/assets/</code></div>
+    </div>
+    <div class="header-actions">
+      <button class="primary" id="btn-refresh">↻ Refresh Disk Scan</button>
+      <a class="btn-link" href="./index.html">← Back to Game</a>
+    </div>
+  </header>
+
+  <div class="kpis">
+    <div class="kpi"><div class="kpi-label">Total Asset Slots</div><div class="kpi-val" id="kpi-total">—</div></div>
+    <div class="kpi"><div class="kpi-label">Loaded on Disk</div><div class="kpi-val green" id="kpi-loaded">—</div></div>
+    <div class="kpi"><div class="kpi-label">Using Fallback</div><div class="kpi-val amber" id="kpi-missing">—</div></div>
+    <div class="kpi"><div class="kpi-label">Real Asset Coverage</div><div class="kpi-val cyan" id="kpi-pct">—</div></div>
+  </div>
+  <div class="progress-wrap"><div class="progress-fill" id="progress-fill"></div></div>
+
+  <div class="audio-bar">
+    <strong style="color:var(--amber);letter-spacing:0.08em;">AUDIO DECK</strong>
+    <label>PACK
+      <select id="pack-select">
+        <option value="modern">HOLLYWOOD 3D</option>
+        <option value="nes">8-BIT RETRO</option>
+        <option value="scifi">SCI-FI PLASMA</option>
+      </select>
+    </label>
+    <label>VOLUME
+      <input type="range" id="vol-slider" min="0" max="1" step="0.02" value="0.88" />
+      <span id="vol-label">88%</span>
+    </label>
+    <button class="small cyan" id="btn-stop-all">■ Stop All Audio</button>
+    <span style="margin-left:auto;color:var(--muted);">Click any <strong>♪ Play</strong> / <strong>▶</strong> button to audition live</span>
+  </div>
+
+  <div class="toolbar">
+    <button class="pill active" data-filter="all">ALL</button>
+    <button class="pill" data-filter="loaded">LOADED</button>
+    <button class="pill" data-filter="missing">FALLBACK / MISSING</button>
+    <button class="pill" data-filter="sfx">SFX</button>
+    <button class="pill" data-filter="music">MUSIC</button>
+    <button class="pill" data-filter="voice">VOICE</button>
+    <button class="pill" data-filter="portraits">PORTRAITS</button>
+    <button class="pill" data-filter="textures">TEXTURES</button>
+    <button class="pill" data-filter="art">KEY ART</button>
+    <button class="pill" data-filter="models">3D MODELS</button>
+    <input type="search" id="search" placeholder="Filter by key, label, or path..." />
+  </div>
+
+  <main id="content"></main>
+
+  <div class="note">
+    Tip: Drop real <code>.wav</code>/<code>.ogg</code>/<code>.mp3</code>/<code>.png</code>/<code>.glb</code> files into the matching path under <code>assets/</code>, then click <strong>↻ Refresh Disk Scan</strong>. Missing assets silently use the procedural synth/SVG/canvas/mesh fallback. (404 messages in DevTools Console are expected while probing unfilled optional slots.)
+  </div>
+  <div id="toast"></div>
+
+  <script type="module">
+    import { SoundEngine } from './src/audio.js?v=28';
+    import { getPortraitSvg } from './src/characters.js?v=14';
+
+    const sound = new SoundEngine();
+    let manifest = null;
+    let items = [];
+    let activeFilter = 'all';
+    let currentAudio = null;
+
+    const MUSIC_FALLBACK = {
+      title: () => sound.playIntroFanfare(),
+      hangar: () => { sound.playRepairPing(); setTimeout(() => sound.playWeaponSwitch(), 180); },
+      combat_calm: () => {
+        sound.setMusicState(true, 1);
+        clearTimeout(MUSIC_FALLBACK._t);
+        MUSIC_FALLBACK._t = setTimeout(() => sound.setMusicState(false), 3200);
+      },
+      combat_intense: () => {
+        sound.setMusicState(true, 2);
+        clearTimeout(MUSIC_FALLBACK._t);
+        MUSIC_FALLBACK._t = setTimeout(() => sound.setMusicState(false), 3200);
+      },
+      boss: () => { sound.playBossAlarm(); setTimeout(() => sound.playBossPhase2(), 950); },
+      victory: () => sound.playVictory(),
+      defeat: () => sound.playGameOver()
+    };
+
+    function previewVoiceFallback(entry) {
+      sound.unlock();
+      sound.playRadioChirp();
+      if ('speechSynthesis' in window && entry?.line) {
+        window.speechSynthesis.cancel();
+        const utt = new SpeechSynthesisUtterance(entry.line);
+        if (entry.speaker?.includes('BRICK')) { utt.pitch = 0.72; utt.rate = 0.96; }
+        else if (entry.speaker?.includes('BOSS')) { utt.pitch = 0.58; utt.rate = 0.9; }
+        else if (entry.speaker?.includes('MAGS')) { utt.pitch = 1.18; utt.rate = 1.06; }
+        else { utt.pitch = 1.02; utt.rate = 1.05; }
+        utt.volume = sound.prefs.volume;
+        setTimeout(() => window.speechSynthesis.speak(utt), 110);
+      }
+    }
+
+    function stopAllAudio() {
+      sound.setMusicState(false);
+      sound.stopMusicStem();
+      if (currentAudio) { currentAudio.pause(); currentAudio.currentTime = 0; currentAudio = null; }
+      document.querySelectorAll('audio').forEach(a => { a.pause(); a.currentTime = 0; });
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    }
+
+    const SYNTH_TEST = {
+      cannon: () => sound.playShoot(3, false),
+      enemy_fire: () => sound.playShoot(1, true),
+      laser: () => sound.playLaser(),
+      missile: () => sound.playMissile(),
+      mortar: () => sound.playMortarLaunch(),
+      flame: () => sound.playFlame(),
+      cryo: () => sound.playCryo(),
+      tesla: () => sound.playTesla(),
+      mine: () => sound.playMinePlace(),
+      dash: () => sound.playDash(),
+      emp: () => sound.playEMP(),
+      teleport: () => sound.playTeleport(),
+      brick: () => sound.playBrickHit(),
+      ricochet: () => sound.playRicochet(),
+      armor_hit: () => sound.playArmorHit(),
+      shield_ping: () => sound.playShieldPing(),
+      explosion: () => sound.playExplosion(false),
+      explosion_big: () => sound.playExplosion(true),
+      boss_alarm: () => sound.playBossAlarm(),
+      boss_phase2: () => sound.playBossPhase2(),
+      intro_fanfare: () => sound.playIntroFanfare(),
+      intro_01: () => sound.playIntroFanfare(0),
+      intro_02: () => sound.playIntroFanfare(1),
+      intro_03: () => sound.playIntroFanfare(2),
+      intro_04: () => sound.playIntroFanfare(3),
+      intro_05: () => sound.playIntroFanfare(4),
+      intro_06: () => sound.playIntroFanfare(5),
+      intro_07: () => sound.playIntroFanfare(6),
+      intro_08: () => sound.playIntroFanfare(7),
+      intro_09: () => sound.playIntroFanfare(8),
+      intro_10: () => sound.playIntroFanfare(9),
+      victory: () => sound.playVictory(),
+      defeat: () => sound.playGameOver(),
+      powerup_spawn: () => sound.playPowerupSpawn(),
+      powerup_pickup: () => sound.playPowerupPickup('star'),
+      upgrade: () => sound.playUpgradeFanfare(2),
+      convoy_alert: () => sound.playConvoyAlert(),
+      combo_kill: () => sound.playComboKill(3),
+      repair_ping: () => sound.playRepairPing(),
+      menu_move: () => sound.playMenuMove(),
+      menu_confirm: () => sound.playMenuConfirm(),
+      weapon_switch: () => sound.playWeaponSwitch(),
+      radio_chirp: () => sound.playRadioChirp()
+    };
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.remove('show'), 1800);
+    }
+
+    function fmtSize(bytes) {
+      const n = Number(bytes);
+      if (!Number.isFinite(n) || n <= 0) return '';
+      if (n >= 1024 * 1024) return (n / (1024 * 1024)).toFixed(2) + ' MB';
+      if (n >= 1024) return (n / 1024).toFixed(1) + ' KB';
+      return n + ' B';
+    }
+
+    async function probeFile(url) {
+      try {
+        const res = await fetch(url, { method: 'HEAD', cache: 'no-store' });
+        if (!res.ok) return { ok: false, url, size: '' };
+        return { ok: true, url, size: fmtSize(res.headers.get('content-length')) };
+      } catch {
+        return { ok: false, url, size: '' };
+      }
+    }
+
+    function playFile(url) {
+      if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+      currentAudio = new Audio(url);
+      currentAudio.volume = 0.85;
+      currentAudio.play().catch(err => toast('Playback failed: ' + err.message));
+    }
+
+    function copyCmd(cmd) {
+      navigator.clipboard?.writeText(cmd).then(() => toast('Copied gemini-api command!')).catch(() => toast('Select & copy manually'));
+    }
+
+    function buildCommand(type, entry) {
+      if (type === 'music') {
+        const out = entry.file.replace(/^\.\//, '');
+        return `gemini-api music "${entry.prompt}" -m lyria-4 --out ${out}`;
+      }
+      if (type === 'voice') {
+        const out = entry.file.replace(/^\.\//, '');
+        return `gemini-api tts "${entry.line}" -v ${entry.voice || 'Puck'} --out ${out}`;
+      }
+      return '';
+    }
+
+    function portraitFallback(key) {
+      const [who, mood = 'neutral'] = key.split('_');
+      if (who === 'boss') return getPortraitSvg('boss', mood === 'enraged' ? 'enraged' : 'neutral');
+      return getPortraitSvg(who, mood);
+    }
+
+    async function scanAll() {
+      const content = document.getElementById('content');
+      content.innerHTML = '<div class="meta">Scanning manifest &amp; probing disk files…</div>';
+      const res = await fetch('./assets/audio/manifest.json', { cache: 'no-store' });
+      manifest = await res.json();
+
+      const nextItems = [];
+      const sections = ['sfx', 'music', 'voice', 'portraits', 'textures', 'art', 'models'];
+      for (const sec of sections) {
+        const group = manifest[sec] || {};
+        for (const [key, entry] of Object.entries(group)) {
+          const paths = Array.isArray(entry.files) ? entry.files : (entry.file ? [entry.file] : []);
+          const probes = await Promise.all(paths.map(probeFile));
+          const okCount = probes.filter(p => p.ok).length;
+          const status = okCount === 0 ? 'missing' : (okCount === probes.length ? 'loaded' : 'partial');
+          nextItems.push({ sec, key, entry, probes, okCount, totalCount: probes.length, status });
+        }
+      }
+      items = nextItems;
+      updateKpis();
+      render();
+    }
+
+    function updateKpis() {
+      const total = items.length;
+      const loaded = items.filter(i => i.status === 'loaded' || i.status === 'partial').length;
+      const missing = total - loaded;
+      const pct = total ? Math.round((loaded / total) * 100) : 0;
+      document.getElementById('kpi-total').textContent = total;
+      document.getElementById('kpi-loaded').textContent = loaded;
+      document.getElementById('kpi-missing').textContent = missing;
+      document.getElementById('kpi-pct').textContent = pct + '%';
+      document.getElementById('progress-fill').style.width = pct + '%';
+    }
+
+    function matchesFilter(item, q) {
+      if (activeFilter === 'loaded' && item.status === 'missing') return false;
+      if (activeFilter === 'missing' && item.status !== 'missing') return false;
+      if (['sfx', 'music', 'voice', 'portraits', 'textures', 'art', 'models'].includes(activeFilter) && item.sec !== activeFilter) return false;
+      if (q) {
+        const hay = `${item.sec} ${item.key} ${item.entry.label} ${item.probes.map(p => p.url).join(' ')} ${item.entry.line || ''} ${item.entry.prompt || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    }
+
+    function render() {
+      const q = document.getElementById('search').value.trim().toLowerCase();
+      const content = document.getElementById('content');
+      content.innerHTML = '';
+
+      const labels = {
+        sfx: 'Audio — Hollywood Foley SFX (assets/audio/sfx/)',
+        music: 'Audio — Music Stems via Lyria (assets/audio/music/)',
+        voice: 'Audio — Spoken Radio Lines via Gemini TTS (assets/audio/voice/)',
+        portraits: 'Visuals — Character Portraits (assets/portraits/)',
+        textures: 'Visuals — Tileable World Textures (assets/textures/)',
+        art: 'Visuals — Key Art & Banners (assets/art/)',
+        models: '3D Models — CC0 Public Domain GLB Meshes (assets/models/)'
+      };
+
+      for (const sec of ['sfx', 'music', 'voice', 'portraits', 'textures', 'art', 'models']) {
+        const list = items.filter(i => i.sec === sec && matchesFilter(i, q));
+        if (!list.length) continue;
+
+        const secEl = document.createElement('section');
+        const loadedInSec = list.filter(i => i.status !== 'missing').length;
+        secEl.innerHTML = `<h2>${labels[sec]} <span class="count">${loadedInSec}/${list.length} loaded</span></h2>`;
+        const grid = document.createElement('div');
+        grid.className = 'grid';
+
+        for (const item of list) {
+          const card = document.createElement('div');
+          card.className = 'card' + (item.status !== 'missing' ? ' loaded' : '');
+          const badgeCls = item.status === 'loaded' ? 'loaded' : (item.status === 'partial' ? 'partial' : 'missing');
+          const badgeTxt = item.status === 'loaded'
+            ? `LOADED (${item.okCount}/${item.totalCount})`
+            : item.status === 'partial'
+              ? `PARTIAL (${item.okCount}/${item.totalCount})`
+              : 'FALLBACK';
+
+          const top = document.createElement('div');
+          top.className = 'card-top';
+          top.innerHTML = `<div><div class="card-title">${item.entry.label}</div><div class="card-key">${item.key}${item.entry.category ? ' · ' + item.entry.category : ''}${item.entry.speaker ? ' · ' + item.entry.speaker : ''}</div></div><span class="badge ${badgeCls}">${badgeTxt}</span>`;
+          card.appendChild(top);
+
+          if (sec === 'portraits') {
+            const pr = document.createElement('div');
+            pr.className = 'preview-row';
+            const thumb = document.createElement('div');
+            thumb.className = 'thumb';
+            if (item.probes[0]?.ok) thumb.innerHTML = `<img src="${item.probes[0].url}" alt="${item.entry.label}" />`;
+            else thumb.innerHTML = portraitFallback(item.key);
+            pr.appendChild(thumb);
+            const info = document.createElement('div');
+            info.className = 'meta';
+            info.textContent = item.probes[0]?.ok ? 'Showing live PNG from disk.' : `Fallback active: ${item.entry.fallback || 'SVG'}`;
+            pr.appendChild(info);
+            card.appendChild(pr);
+          } else if ((sec === 'textures' || sec === 'art') && item.probes[0]?.ok) {
+            const pr = document.createElement('div');
+            pr.className = 'preview-row';
+            const thumb = document.createElement('div');
+            thumb.className = 'thumb';
+            if (sec === 'art') { thumb.style.width = '128px'; thumb.style.height = '72px'; }
+            thumb.innerHTML = `<img src="${item.probes[0].url}" alt="${item.entry.label}" />`;
+            pr.appendChild(thumb);
+            const info = document.createElement('div');
+            info.className = 'meta';
+            info.textContent = sec === 'art' ? 'Showing live Nano Banana key art PNG.' : 'Showing live texture PNG from disk.';
+            pr.appendChild(info);
+            card.appendChild(pr);
+          } else if (sec === 'voice') {
+            const m = document.createElement('div');
+            m.className = 'meta';
+            m.textContent = `"${item.entry.line}" (voice: ${item.entry.voice})`;
+            card.appendChild(m);
+          } else if (sec === 'music') {
+            const m = document.createElement('div');
+            m.className = 'meta';
+            m.textContent = item.entry.prompt;
+            card.appendChild(m);
+          } else if (item.entry.fallback) {
+            const m = document.createElement('div');
+            m.className = 'meta';
+            m.textContent = `Fallback: ${item.entry.fallback}`;
+            card.appendChild(m);
+          }
+
+          const fl = document.createElement('div');
+          fl.className = 'files-list';
+          for (const p of item.probes) {
+            const row = document.createElement('div');
+            row.className = 'file-row' + (p.ok ? ' ok' : '');
+            const rowTop = document.createElement('div');
+            rowTop.className = 'file-row-top';
+            const span = document.createElement('span');
+            span.className = 'file-path';
+            span.textContent = (p.ok ? '● ' : '○ ') + p.url.replace(/^\.\//, '') + (p.size ? ` (${p.size})` : '');
+            rowTop.appendChild(span);
+            if (p.ok && ['sfx', 'music', 'voice'].includes(sec)) {
+              const btn = document.createElement('button');
+              btn.className = 'small green';
+              btn.textContent = '▶ Play';
+              btn.onclick = () => playFile(p.url);
+              rowTop.appendChild(btn);
+            }
+            row.appendChild(rowTop);
+            if (p.ok && ['sfx', 'music', 'voice'].includes(sec)) {
+              const player = document.createElement('audio');
+              player.controls = true;
+              player.preload = 'none';
+              player.src = p.url;
+              player.volume = sound.prefs.volume;
+              row.appendChild(player);
+            }
+            fl.appendChild(row);
+          }
+          card.appendChild(fl);
+
+          const actions = document.createElement('div');
+          actions.className = 'actions';
+          if (sec === 'sfx' && SYNTH_TEST[item.key]) {
+            const btn = document.createElement('button');
+            btn.className = 'small cyan';
+            btn.textContent = '♪ Test Synth Fallback';
+            btn.onclick = () => { sound.unlock(); SYNTH_TEST[item.key](); };
+            actions.appendChild(btn);
+          }
+          if (sec === 'music' && MUSIC_FALLBACK[item.key]) {
+            const btn = document.createElement('button');
+            btn.className = 'small cyan';
+            btn.textContent = '♪ Preview Fallback Stem';
+            btn.onclick = () => { stopAllAudio(); sound.unlock(); MUSIC_FALLBACK[item.key](); };
+            actions.appendChild(btn);
+          }
+          if (sec === 'voice') {
+            const btn = document.createElement('button');
+            btn.className = 'small cyan';
+            btn.textContent = '♪ Preview Scratch Voice';
+            btn.onclick = () => previewVoiceFallback(item.entry);
+            actions.appendChild(btn);
+          }
+          if (sec === 'music' || sec === 'voice') {
+            const cmd = buildCommand(sec, item.entry);
+            const btn = document.createElement('button');
+            btn.className = 'small';
+            btn.textContent = '⧉ Copy CLI Command';
+            btn.onclick = () => copyCmd(cmd);
+            actions.appendChild(btn);
+          }
+          if (actions.children.length) card.appendChild(actions);
+
+          grid.appendChild(card);
+        }
+
+        secEl.appendChild(grid);
+        content.appendChild(secEl);
+      }
+
+      if (!content.children.length) {
+        content.innerHTML = '<div class="meta">No assets match the current filter.</div>';
+      }
+    }
+
+    document.querySelectorAll('.pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.pill').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeFilter = btn.dataset.filter;
+        render();
+      });
+    });
+    const packSel = document.getElementById('pack-select');
+    const volSlider = document.getElementById('vol-slider');
+    const volLabel = document.getElementById('vol-label');
+    packSel.value = sound.prefs.pack;
+    volSlider.value = sound.prefs.volume;
+    volLabel.textContent = Math.round(sound.prefs.volume * 100) + '%';
+    packSel.addEventListener('change', () => { sound.setPack(packSel.value); sound.unlock(); sound.playShoot(2, false); });
+    volSlider.addEventListener('input', () => {
+      const v = Number(volSlider.value);
+      sound.setVolume(v);
+      volLabel.textContent = Math.round(v * 100) + '%';
+      document.querySelectorAll('audio').forEach(a => { a.volume = v; });
+    });
+    document.getElementById('btn-stop-all').addEventListener('click', stopAllAudio);
+
+    document.getElementById('search').addEventListener('input', render);
+    document.getElementById('btn-refresh').addEventListener('click', scanAll);
+
+    scanAll().catch(err => {
+      document.getElementById('content').innerHTML = `<div class="meta" style="color:var(--red)">Failed to load manifest: ${err.message}</div>`;
+    });
+  </script>
+</body>
+</html>

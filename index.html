@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="description" content="Defense Budget — Tactical toy-diorama tank defense with destructible fortresses, unhinged bosses, mouse-aimed turrets, and questionable municipal spending." />
+  <title>DEFENSE BUDGET — Tactical Tank Satire</title>
+  <link rel="stylesheet" href="./styles.css?v=45" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas"></canvas>
+    <div id="vignette"></div>
+    <div id="screen-flash"></div>
+
+    <!-- Split-Screen 2P Divider & Labels -->
+    <div id="split-divider" class="split-divider hidden">
+      <span class="split-badge left">P1 · WASD / PAD 1</span>
+      <span class="split-line"></span>
+      <span class="split-badge right">P2 · ARROWS / PAD 2</span>
+    </div>
+
+    <!-- Floating world-space projected HUD popups (damage, combos, pickups, enemy HP bars) -->
+    <div id="floating-layer"></div>
+
+    <!-- Interactive Dual-Reticle SVG Aim Overlay (cursor vs barrel impact + target/weakness tag!) -->
+    <div id="aim-reticle-layer" class="aim-layer hidden">
+      <svg id="aim-svg" class="aim-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <line id="aim-slew-line" x1="0" y1="0" x2="0" y2="0" stroke="#38e8ff" stroke-width="1.6" stroke-dasharray="5 4" opacity="0.85" />
+      </svg>
+      <div id="aim-cursor" class="aim-cursor">
+        <span class="ac-b tl"></span><span class="ac-b tr"></span>
+        <span class="ac-b bl"></span><span class="ac-b br"></span>
+        <span class="ac-dot"></span>
+      </div>
+      <div id="aim-impact" class="aim-impact">
+        <span class="ai-ring"></span>
+        <span class="ai-tag" id="aim-tag">LOCK</span>
+      </div>
+    </div>
+
+    <!-- Ultra-Slim Non-Intrusive In-Game HUD (>92% arena unobstructed!) -->
+    <div id="hud" class="hidden">
+      <!-- Slim Top Edge Bar -->
+      <div class="hud-top slim">
+        <div class="hud-chip-group">
+          <div class="mini-stat"><span class="m-lbl">SCORE</span><strong id="hud-score" class="gold">000000</strong></div>
+          <div class="mini-stat hide-sm"><span class="m-lbl">HI</span><strong id="hud-high">000000</strong></div>
+          <div class="hud-res-row">
+            <span class="res-pill scrap">⚙<strong id="hud-scrap">0</strong></span>
+            <span class="res-pill cells">⚡<strong id="hud-cells">0</strong></span>
+            <span class="res-pill cores">◆<strong id="hud-cores">0</strong></span>
+          </div>
+          <div id="hud-combo" class="combo-badge hidden">×2</div>
+        </div>
+
+        <div class="hud-stage-pill slim">
+          <span class="stage-flag">★</span>
+          <span id="hud-stage-label">STAGE 1</span>
+          <span id="hud-theme-label" class="theme-sub">SUNNY FORTRESS</span>
+          <span class="enemy-count-pill" title="Remaining Enemies">
+            <span class="ec-dot"></span><strong id="hud-enemies-left">12</strong>
+          </span>
+        </div>
+
+        <div class="hud-right-cluster">
+          <!-- Compact inline P1 Armor & Lives (NO bulky side panel covering arena!) -->
+          <div class="mini-armor-pill">
+            <span class="tank-pip p1-pip tiny"></span>
+            <strong id="hud-p1-lives">3</strong>
+            <div class="hp-pips inline" id="hud-p1-hp"></div>
+            <span class="mk-inline" id="hud-p1-mark">MK I</span>
+            <div class="tier-row hidden" id="hud-p1-tier">
+              <span class="star on">★</span><span class="star">★</span><span class="star">★</span><span class="star">★</span>
+            </div>
+          </div>
+
+          <div class="mini-armor-pill hidden" id="p2-card">
+            <span class="tank-pip p2-pip tiny"></span>
+            <strong id="hud-p2-lives">3</strong>
+            <div class="hp-pips inline" id="hud-p2-hp"></div>
+            <div class="tier-row hidden" id="hud-p2-tier">
+              <span class="star on">★</span><span class="star">★</span><span class="star">★</span><span class="star">★</span>
+            </div>
+          </div>
+
+          <div class="hud-controls-mini">
+            <button id="btn-camera" class="icon-btn slim" title="Switch Camera">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+              <span id="cam-label">TACTICAL 3D</span>
+            </button>
+            <button id="btn-hud-help" class="icon-btn slim" title="Settings & Controls">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            </button>
+            <button id="btn-mute" class="icon-btn slim" title="Mute / Unmute Audio">
+              <span id="mute-icon">ON</span>
+            </button>
+            <button id="btn-pause" class="icon-btn slim" title="Pause">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hidden roster container kept for sync compatibility -->
+      <div id="enemy-roster" class="hidden"></div>
+
+      <!-- Boss Health Bar -->
+      <div id="boss-bar-wrap" class="hidden">
+        <div class="boss-title">⚠ IRON DREADNOUGHT</div>
+        <div class="boss-track">
+          <div id="boss-fill" class="boss-fill"></div>
+        </div>
+      </div>
+
+      <!-- Slim Bottom Edge Strip: Arsenal + Dash/EMP + HQ Status -->
+      <div class="hud-bottom slim">
+        <div class="bottom-left-stack">
+          <div id="powerup-strip" class="powerup-strip"></div>
+          <div class="bottom-row-inline">
+            <div id="arsenal-dock" class="arsenal-dock slim"></div>
+            <div class="ability-inline">
+              <div class="ability-chip slim" id="chip-dash" title="2 charges · 7.5s refill each · dodges attacks!">
+                <span class="key-cap" id="hud-dash-key">SHIFT</span>
+                <span class="ab-name">DASH</span>
+                <strong id="hud-dash-count" style="font-size:10px;color:#38e8ff;margin-left:2px;">2/2</strong>
+                <div class="ab-meter"><div id="dash-fill" class="ab-fill"></div></div>
+              </div>
+              <div class="ability-chip slim" id="chip-emp">
+                <span class="key-cap" id="hud-emp-key">E</span>
+                <span class="ab-name">EMP</span>
+                <div class="ab-meter"><div id="emp-fill" class="ab-fill emp"></div></div>
+              </div>
+              <div class="ability-chip slim" id="chip-parry">
+                <span class="key-cap" id="hud-parry-key">V</span>
+                <span class="ab-name">PARRY</span>
+                <div class="ab-meter"><div id="parry-fill" class="ab-fill" style="background:#38e8ff"></div></div>
+              </div>
+              <div class="ability-chip slim" id="chip-power" title="Unique Tank Superpower (G key!)">
+                <span class="key-cap" id="hud-power-key">G</span>
+                <span class="ab-name">POWER</span>
+                <div class="ab-meter"><div id="power-fill" class="ab-fill" style="background:#ffc857"></div></div>
+              </div>
+              <div class="ability-chip slim" id="chip-blink" title="Rechargeable Aimed Teleport (recharges automatically · faster with Engine upgrades!)">
+                <span class="key-cap" id="hud-blink-key">T</span>
+                <span class="ab-name">BLINK</span>
+                <strong id="hud-blink-count" style="font-size:10px;color:#38e8ff;margin-left:2px;">RDY</strong>
+                <div class="ab-meter"><div id="blink-fill" class="ab-fill" style="background:#38e8ff"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div id="hq-status" class="hq-pill slim">
+          <span class="eagle-icon">🦅</span>
+          <span id="hq-status-text">BASE SECURE</span>
+        </div>
+      </div>
+
+      <!-- Compact Non-Blocking Corner Radio Intercom (Cmdr. Pip / Mags / Brick / Bosses) -->
+      <div id="radio-intercom" class="radio-intercom hidden">
+        <div id="ri-portrait" class="ri-portrait"></div>
+        <div class="ri-body">
+          <div id="ri-name" class="ri-name">CMDR. PIP</div>
+          <div id="ri-text" class="ri-text">Ready for audit!</div>
+        </div>
+      </div>
+
+      <!-- Pickup / Event Toast -->
+      <div id="event-banner" class="event-banner hidden">
+        <div id="event-icon" class="event-icon">⭐</div>
+        <div class="event-text">
+          <div id="event-title" class="event-title">POWER UP!</div>
+          <div id="event-sub" class="event-sub">RAPID CANNON</div>
+        </div>
+      </div>
+
+      <!-- On-screen Touch Controls (shown only on touch devices) -->
+      <div id="touch-controls" class="touch-controls hidden">
+        <div class="dpad">
+          <button class="dpad-btn up" data-dir="up">▲</button>
+          <button class="dpad-btn left" data-dir="left">◀</button>
+          <button class="dpad-btn right" data-dir="right">▶</button>
+          <button class="dpad-btn down" data-dir="down">▼</button>
+        </div>
+        <div class="touch-actions">
+          <button id="touch-emp" class="touch-act emp">EMP</button>
+          <button id="touch-dash" class="touch-act dash">DASH</button>
+          <button id="touch-fire" class="touch-act fire">FIRE</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Full-Bleed Game-Engine Main Menu (100% live 3D battlefield behind!) -->
+    <div id="title-overlay" class="aaa-overlay">
+      <div class="aaa-scrim"></div>
+      <div class="aaa-rail">
+        <div class="aaa-brand">
+          <div class="aaa-kicker">UNAPPROVED APPROPRIATION · 2026</div>
+          <h1 class="aaa-logo">DEFENSE<br />BUDGET</h1>
+          <div class="aaa-sublogo">800 BILLION FOR <span class="aaa-badge">ONE TANK</span></div>
+          <p class="aaa-pitch">Toy-diorama tank defense with destructible fortresses, unhinged bosses &amp; mouse-aimed mayhem.</p>
+        </div>
+
+        <nav id="nes-menu" class="aaa-menu" role="menu">
+          <button class="nes-item aaa-btn active" data-action="campaign" type="button">
+            <span class="aaa-bar"></span>
+            <span class="aaa-label">CAMPAIGN</span>
+            <span class="aaa-hint">10 STORY MISSIONS</span>
+          </button>
+          <button class="nes-item aaa-btn" data-action="survival" type="button">
+            <span class="aaa-bar"></span>
+            <span class="aaa-label">SURVIVAL</span>
+            <span class="aaa-hint" id="aaa-surv-best">ENDLESS WAVES</span>
+          </button>
+          <button class="nes-item aaa-btn" data-action="2p" type="button">
+            <span class="aaa-bar"></span>
+            <span class="aaa-label">2P SPLIT-SCREEN</span>
+            <span class="aaa-hint">LOCAL / JOYSTICKS</span>
+          </button>
+          <button class="nes-item aaa-btn" data-action="online" type="button">
+            <span class="aaa-bar"></span>
+            <span class="aaa-label">ONLINE CO-OP</span>
+            <span class="aaa-hint">P2P RELAY LOBBY</span>
+          </button>
+          <button class="nes-item aaa-btn" data-action="garage" type="button">
+            <span class="aaa-bar"></span>
+            <span class="aaa-label">HANGAR</span>
+            <span class="aaa-hint">UPGRADES &amp; PAINT</span>
+          </button>
+          <button class="nes-item aaa-btn" data-action="editor" type="button">
+            <span class="aaa-bar"></span>
+            <span class="aaa-label">MAP EDITOR</span>
+            <span class="aaa-hint">BUILD &amp; SHARE</span>
+          </button>
+          <button class="nes-item aaa-btn" data-action="controls" type="button">
+            <span class="aaa-bar"></span>
+            <span class="aaa-label">SETTINGS</span>
+            <span class="aaa-hint">KEYS · AUDIO · GUIDE</span>
+          </button>
+        </nav>
+
+        <div class="aaa-footer">
+          <button id="aaa-view-btn" class="aaa-pill" type="button">🎥 <span id="nes-view-val">TACTICAL 3D</span></button>
+          <button id="aaa-audio-btn" class="aaa-pill" type="button">🔊 <span id="aaa-audio-state">SOUND ON</span></button>
+          <span id="pad-indicator" class="aaa-pill pad-off">🎮 NO PAD</span>
+          <a class="aaa-pill" href="./assets.html" style="text-decoration:none;color:inherit;">📦 ASSETS</a>
+          <span class="aaa-score">HI <strong id="nes-high-score">000000</strong></span>
+          <span class="aaa-pill" style="opacity:0.65;">v46</span>
+        </div>
+        <!-- Hidden legacy compat tags -->
+        <span id="nes-p1-score" class="hidden">000000</span>
+        <span id="nes-stage-val" class="hidden">01</span>
+        <div id="title-controls-summary" class="hidden"></div>
+      </div>
+    </div>
+
+    <!-- Campaign Mission Briefing / Lore Selector Overlay -->
+    <div id="campaign-overlay" class="overlay hidden">
+      <div class="help-card camp-card dossier-panel">
+        <div class="aar-hazard"></div>
+        <div class="dossier-inner">
+        <div class="help-header">
+          <div>
+            <div class="eyebrow left">FY-2026 CAMPAIGN ALLOCATION</div>
+            <h2 class="help-title">CAMPAIGN MISSIONS</h2>
+          </div>
+          <button id="btn-camp-close" class="icon-btn close-btn" type="button">✕</button>
+        </div>
+        <div class="camp-layout">
+          <div id="camp-list" class="camp-list"></div>
+          <div class="camp-brief">
+            <div class="camp-code" id="camp-code">OP-01</div>
+            <h3 class="camp-title" id="camp-title">THE GOLDEN TOASTER INCIDENT</h3>
+            <div class="camp-sector" id="camp-sector">Sunny Scrapyard Perimeter</div>
+            <p class="camp-story" id="camp-story"></p>
+            <div class="camp-meta">
+              <div><span class="m-lbl">OBJECTIVE</span><strong id="camp-obj"></strong></div>
+              <div><span class="m-lbl">THREATS</span><strong id="camp-threat"></strong></div>
+              <div><span class="m-lbl">COMMANDER BOSS</span><strong id="camp-boss" class="gold"></strong></div>
+            </div>
+            <div class="camp-actions">
+              <button id="btn-camp-deploy" class="btn-primary" type="button">▶ DEPLOY TO MISSION</button>
+            </div>
+          </div>
+        </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cinematic Letterbox Operation Intro Briefing -->
+    <div id="stage-curtain" class="curtain hidden">
+      <div class="op-bar top"></div>
+      <div class="op-brief-band">
+        <div class="op-brief-left">
+          <div class="op-kicker-row">
+            <span class="op-code-pill" id="curtain-code">OP-01</span>
+            <span class="op-shape-pill" id="curtain-shape">CLASSIC BASTION</span>
+          </div>
+          <div id="curtain-title" class="curtain-title">OP-01</div>
+          <div id="curtain-theme" class="curtain-theme">SUNNY FORTRESS</div>
+          <div class="op-load-track"><div class="op-load-fill"></div></div>
+        </div>
+        <div class="op-brief-right">
+          <div id="curtain-intel" class="op-intel-row"></div>
+          <div id="curtain-banter" class="curtain-banter hidden">
+            <div id="banter-portrait" class="banter-portrait"></div>
+            <div class="banter-copy">
+              <span id="banter-speaker" class="banter-speaker">HQ RADIO</span>
+              <span id="banter-line" class="banter-line"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="op-bar bottom"></div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pause-overlay" class="pause-aaa hidden">
+      <div class="pause-scrim"></div>
+      <div class="pause-rail">
+        <div class="aar-hazard"></div>
+        <div class="pause-inner">
+          <div class="pause-kicker">TACTICAL HOLD · DEFENSE BUDGET</div>
+          <h2 class="pause-title">PAUSED</h2>
+          <div class="pause-meta" id="pause-objective">OP-01 · PROTECT THE EAGLE STATUE</div>
+          <nav class="pause-nav">
+            <button id="btn-resume" class="pause-btn primary" type="button"><span>RESUME OPERATION</span><span class="p-hint">P / ESC</span></button>
+            <button id="btn-pause-help" class="pause-btn" type="button"><span>OPTIONS · KEYS · AUDIO</span><span class="p-hint">VIEW · SFX</span></button>
+            <button id="btn-restart-stage" class="pause-btn" type="button"><span>RESTART SECTOR</span><span class="p-hint">R</span></button>
+            <button id="btn-quit" class="pause-btn danger" type="button"><span>RETURN TO TITLE</span><span class="p-hint">MENU</span></button>
+          </nav>
+          <div class="cam-picker-block">
+            <div class="cam-picker-label">CAMERA VIEW <span class="cam-key-hint">C</span></div>
+            <div class="cam-picker compact" role="group" aria-label="Camera View">
+              <button type="button" class="cam-pill" data-cam="0">TOP-DOWN</button>
+              <button type="button" class="cam-pill" data-cam="1">TACTICAL 3D</button>
+              <button type="button" class="cam-pill" data-cam="2">3RD-PERSON</button>
+            </div>
+          </div>
+          <div class="pause-keys">
+            <span><kbd>WASD</kbd> Drive</span>
+            <span><kbd>SPACE</kbd> Fire</span>
+            <span><kbd>SHIFT</kbd> Dash (2×)</span>
+            <span><kbd>T</kbd> Blink (15s)</span>
+            <span><kbd>V</kbd> Parry</span>
+            <span><kbd>E</kbd> EMP</span>
+            <span><kbd>C</kbd> Cam</span>
+          </div>
+          <div id="pause-controls-summary" class="hidden"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Full-Bleed AAA Victory Screen (ZERO centered browser card!) -->
+    <div id="clear-overlay" class="victory-aaa hidden">
+      <div class="vic-bg-scrim"></div>
+      <div class="vic-rail">
+        <div class="vic-kicker">OPERATION ACCOMPLISHED · AAR DECLASSIFIED</div>
+        <h2 class="vic-title">VICTORY</h2>
+        <div class="vic-sector">SECTOR <span id="clear-stage-num">01</span> SECURED</div>
+
+        <div class="vic-debrief">
+          <div id="clear-portrait" class="vic-portrait"></div>
+          <div>
+            <div class="vic-speaker">CMDR. PIP · FIELD DEBRIEF</div>
+            <div id="clear-quote" class="vic-quote">Invoices stamped! Eagle is safe and the auditors are mildly impressed.</div>
+          </div>
+        </div>
+
+        <div id="clear-medals" class="vic-medals"></div>
+        <div id="clear-stats" class="vic-stats"></div>
+
+        <div class="vic-actions">
+          <button id="btn-next-stage" class="vic-btn primary" type="button">NEXT OPERATION →</button>
+          <button id="btn-clear-garage" class="vic-btn ghost" type="button">🛠 OPEN HANGAR</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="gameover-overlay" class="overlay hidden">
+      <div class="modal-card dossier-panel">
+        <div class="aar-hazard"></div>
+        <div class="dossier-inner center">
+          <div id="go-reason" class="eyebrow danger">MISSION FAILED</div>
+          <h2 class="modal-title danger">SECTOR LOST</h2>
+          <div id="go-stats" class="stats-grid"></div>
+          <div class="modal-actions">
+            <button id="btn-retry" class="btn-primary">↺ REDEPLOY</button>
+            <button id="btn-go-menu" class="btn-ghost">⌂ TITLE MENU</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Controls, Keybindings, Camera & Audio Options Overlay -->
+    <div id="help-overlay" class="overlay hidden">
+      <div class="help-card dossier-panel">
+        <div class="aar-hazard"></div>
+        <div class="dossier-inner">
+        <div class="help-header">
+          <div>
+            <div class="eyebrow left">COMMAND OPTIONS · FIELD MANUAL</div>
+            <h2 class="help-title">OPTIONS &amp; CONTROLS</h2>
+          </div>
+          <button id="btn-help-close" class="icon-btn close-btn" title="Close (Esc)">✕</button>
+        </div>
+
+        <div class="help-tabs" role="tablist">
+          <button class="help-tab active" data-tab="howto">⚡ QUICK SETUP</button>
+          <button class="help-tab" data-tab="keys">⌨ KEYS</button>
+          <button class="help-tab" data-tab="audio">🔊 AUDIO</button>
+          <button class="help-tab" data-tab="codex">★ CODEX</button>
+        </div>
+
+        <!-- Tab 1: Visual Zero-Text Quick Setup -->
+        <div id="tab-howto" class="help-body">
+          <div class="cam-card-grid">
+            <button type="button" class="cam-card cam-pill" data-cam="0">
+              <svg viewBox="0 0 80 44" class="cam-svg"><rect x="14" y="5" width="52" height="34" fill="none" stroke="currentColor" stroke-width="2"/><rect x="24" y="12" width="8" height="8" fill="currentColor" opacity="0.45"/><rect x="48" y="12" width="8" height="8" fill="currentColor" opacity="0.45"/><circle cx="40" cy="28" r="5" fill="#ffc857"/></svg>
+              <strong>TOP-DOWN</strong>
+              <span>ARCADE GRID</span>
+            </button>
+            <button type="button" class="cam-card cam-pill" data-cam="1">
+              <svg viewBox="0 0 80 44" class="cam-svg"><polygon points="8,36 22,12 58,12 72,36" fill="none" stroke="currentColor" stroke-width="2"/><polygon points="28,24 34,17 46,17 52,24" fill="currentColor" opacity="0.35"/><circle cx="40" cy="29" r="4.5" fill="#ffc857"/></svg>
+              <strong>TACTICAL 3D</strong>
+              <span>3/4 DIORAMA</span>
+            </button>
+            <button type="button" class="cam-card cam-pill" data-cam="2">
+              <svg viewBox="0 0 80 44" class="cam-svg"><path d="M6 38 L34 14 M74 38 L46 14" stroke="currentColor" stroke-width="1.5" opacity="0.5"/><rect x="29" y="22" width="22" height="12" rx="2" fill="#ffc857"/><rect x="38" y="10" width="4" height="14" fill="#ffc857"/></svg>
+              <strong>3RD-PERSON</strong>
+              <span>CHASE VIEW</span>
+            </button>
+          </div>
+
+          <div class="quick-toggles-row">
+            <label class="qt-card">
+              <input type="checkbox" id="opt-mouse-aim" />
+              <span class="qt-ico">🎯</span>
+              <span class="qt-meta"><strong>MOUSE TURRET</strong><small>Aim cursor · speed per tank</small></span>
+            </label>
+            <label class="qt-card">
+              <input type="checkbox" id="opt-mouse-fire" />
+              <span class="qt-ico">🖱</span>
+              <span class="qt-meta"><strong>LEFT-CLICK FIRE</strong><small>Canvas click shoots</small></span>
+            </label>
+            <label class="qt-card">
+              <input type="checkbox" id="opt-arrows-solo" />
+              <span class="qt-ico">⇄</span>
+              <span class="qt-meta"><strong>ARROW KEYS 1P</strong><small>Drive with arrows too</small></span>
+            </label>
+            <div class="qt-card select">
+              <span class="qt-ico">◩</span>
+              <span class="qt-meta"><strong>RIGHT-CLICK</strong>
+                <select id="opt-rclick-mode" class="opt-select compact">
+                  <option value="secondary">Special Weapon</option>
+                  <option value="emp">EMP Pulse</option>
+                  <option value="cycle">Next Weapon</option>
+                  <option value="off">Off</option>
+                </select>
+              </span>
+            </div>
+          </div>
+
+          <div class="icon-key-strip">
+            <div class="ik-item"><kbd>WASD</kbd><span>DRIVE</span></div>
+            <div class="ik-item"><kbd>MOUSE</kbd><span>AIM</span></div>
+            <div class="ik-item"><kbd>LMB</kbd><span>FIRE</span></div>
+            <div class="ik-item"><kbd>RMB</kbd><span>SPECIAL</span></div>
+            <div class="ik-item"><kbd>SHIFT</kbd><span>DASH ×2</span></div>
+            <div class="ik-item"><kbd>V</kbd><span>PARRY</span></div>
+            <div class="ik-item"><kbd>T</kbd><span>BLINK</span></div>
+            <div class="ik-item"><kbd>G</kbd><span>POWER</span></div>
+            <div class="ik-item"><kbd>E</kbd><span>EMP</span></div>
+            <div class="ik-item"><kbd id="guide-cam-key">C</kbd><span>CAM</span></div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Interactive Keybindings -->
+        <div id="tab-keys" class="help-body hidden">
+          <div id="rebind-banner" class="rebind-banner hidden">
+            Press any key for <strong id="rebind-target">ACTION</strong> · Press <kbd>ESC</kbd> to cancel
+          </div>
+          <div id="rebind-feedback" class="rebind-feedback">Click any key button below to rebind it. Changes save automatically.</div>
+
+          <div class="keybind-columns">
+            <div class="kb-col">
+              <div class="kb-col-title p1">PLAYER 1</div>
+              <div id="kb-p1-list" class="kb-list"></div>
+            </div>
+            <div class="kb-col">
+              <div class="kb-col-title p2">PLAYER 2 (CO-OP)</div>
+              <div id="kb-p2-list" class="kb-list"></div>
+            </div>
+            <div class="kb-col">
+              <div class="kb-col-title global">GENERAL &amp; MOUSE</div>
+              <div id="kb-global-list" class="kb-list"></div>
+              <div class="kb-options">
+                <div class="opt-select-row" style="font-size:10.5px;color:#94a3b8;">Mouse Aim, Left-Click Fire &amp; Right-Click Mode live in <strong>⚡ Quick Setup</strong>.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Audio & Custom SFX -->
+        <div id="tab-audio" class="help-body hidden">
+          <div class="audio-top-row">
+            <div class="audio-master-card">
+              <div>
+                <div class="audio-card-title">MASTER SOUND</div>
+                <div class="audio-card-sub">Quick toggle anytime with <kbd>M</kbd> or the top-right speaker icon</div>
+              </div>
+              <button id="btn-audio-master" class="toggle-pill on" type="button">ON</button>
+            </div>
+            <div class="audio-vol-card">
+              <div class="audio-card-title">VOLUME <span id="audio-vol-label" class="gold">72%</span></div>
+              <input id="audio-vol-slider" class="vol-slider" type="range" min="0" max="100" step="1" value="72" />
+            </div>
+          </div>
+
+          <div class="codex-section-title" style="margin-top:12px;">CUSTOM SOUND PACK</div>
+          <div id="audio-pack-grid" class="pack-grid"></div>
+
+          <div class="codex-section-title" style="margin-top:12px;">SFX CATEGORIES (TOGGLE ON/OFF &amp; PREVIEW)</div>
+          <div id="audio-cat-list" class="cat-list"></div>
+        </div>
+
+        <!-- Tab 4: Power-Ups & Enemies Codex -->
+        <div id="tab-codex" class="help-body hidden">
+          <div class="codex-section-title">12 POWER-UPS (dropped by flashing red tanks &amp; supply drops)</div>
+          <div id="codex-powerups" class="codex-grid"></div>
+          <div class="codex-section-title" style="margin-top:14px;">ENEMY TANKS</div>
+          <div id="codex-enemies" class="codex-grid enemies"></div>
+        </div>
+
+        <div class="help-footer">
+          <button id="btn-reset-keys" class="btn-ghost small">↺ Reset Keys to Default</button>
+          <button id="btn-help-done" class="btn-primary small">✓ DONE</button>
+        </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Visual Armory / Tank Hangar Shop (Tabbed, Icon Cards, Interactive Inspector!) -->
+    <div id="garage-overlay" class="garage-overlay hidden">
+      <div class="armory-panel dossier-panel">
+        <div class="aar-hazard"></div>
+        <div class="armory-inner">
+          <div class="armory-head">
+            <div>
+              <div class="eyebrow left">MOTOR POOL · ARMORY &amp; CUSTOMIZATION</div>
+              <h2 class="help-title">TANK HANGAR</h2>
+            </div>
+            <div class="armory-wallet">
+              <span class="res-pill scrap big" title="Earned from kills & supply crates">⚙ <strong id="gar-scrap">0</strong></span>
+              <span class="res-pill cells big" title="Earned from elite enemies & crates">⚡ <strong id="gar-cells">0</strong></span>
+              <span class="res-pill cores big" title="Earned from Boss victories">◆ <strong id="gar-cores">0</strong></span>
+              <button id="btn-garage-close" class="icon-btn close-btn" type="button" title="Close">✕</button>
+            </div>
+          </div>
+
+          <div class="gar-stat-panel" id="gar-stats"></div>
+
+          <div id="gar-tabs" class="armory-tabs" role="tablist"></div>
+
+          <div class="armory-body">
+            <div id="gar-grid" class="armory-grid"></div>
+            <div id="gar-inspector" class="armory-inspector"></div>
+          </div>
+
+          <div class="armory-footer">
+            <span class="gar-note">HOW TO EARN: <strong>⚙ Scrap</strong> kills/crates · <strong>⚡ Cells</strong> elites · <strong>◆ Cores</strong> bosses</span>
+            <button id="btn-garage-done" class="btn-primary small" type="button">✓ DONE</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- In-Game 17×17 Map Editor Overlay -->
+    <div id="editor-overlay" class="overlay hidden"></div>
+
+    <!-- Online Co-op Lobby (Steam P2P + Relay Architecture Prototype) -->
+    <div id="online-overlay" class="overlay hidden">
+      <div class="help-card online-card dossier-panel">
+        <div class="aar-hazard"></div>
+        <div class="dossier-inner">
+        <div class="help-header">
+          <div>
+            <div class="eyebrow left">STEAM P2P + DATAGRAM RELAY READY</div>
+            <h2 class="help-title">ONLINE CO-OP LOBBY</h2>
+          </div>
+          <button id="btn-online-close" class="icon-btn close-btn" type="button">✕</button>
+        </div>
+        <p class="online-desc">Host-authoritative P2P lobby prototype using live cross-tab <code>BroadcastChannel</code> transport in the browser—ready to drop directly onto <code>ISteamNetworkingSockets</code> on Steam (zero dedicated server cost, independent cameras per player).</p>
+        <div class="online-grid">
+          <div class="guide-box">
+            <div class="guide-head">HOST A MATCH</div>
+            <button id="btn-net-host" class="btn-primary small" type="button">★ CREATE LOBBY</button>
+            <div class="net-code-box hidden" id="net-host-code-wrap">
+              <span>CODE:</span> <strong id="net-host-code">----</strong>
+            </div>
+            <button id="btn-net-start" class="btn-secondary small hidden" type="button" style="margin-top:10px;">▶ DEPLOY SQUAD</button>
+          </div>
+          <div class="guide-box">
+            <div class="guide-head">JOIN WITH CODE</div>
+            <div class="net-join-row">
+              <input id="net-join-input" class="net-input" type="text" maxlength="6" placeholder="ABCD" />
+              <button id="btn-net-join" class="btn-secondary small" type="button">JOIN</button>
+            </div>
+            <div class="net-status" id="net-status">Offline — host or enter a 4-letter code from another tab.</div>
+          </div>
+        </div>
+        <div class="net-peers" id="net-peers"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- WebGL Unsupported Fallback -->
+    <div id="webgl-error" class="overlay hidden">
+      <div class="modal-card dossier-panel">
+        <div class="aar-hazard"></div>
+        <div class="dossier-inner center">
+          <h2 class="modal-title danger">WebGL2 Unavailable</h2>
+          <p class="tagline">Please enable hardware acceleration or use a modern browser supporting WebGL2 to play Defense Budget.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js?v=47"></script>
+</body>
+</html>
