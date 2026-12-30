@@ -211,14 +211,15 @@ html, body {
   transform: translateY(-1px);
 }
 
-/* Boss Bar */
+/* Boss Bar — sits cleanly below slim top HUD with zero overlap */
 #boss-bar-wrap {
   position: absolute;
-  top: 64px;
+  top: 48px;
   left: 50%;
   transform: translateX(-50%);
-  width: min(460px, 68vw);
+  width: min(440px, 60vw);
   text-align: center;
+  pointer-events: none;
 }
 
 .boss-title {
@@ -454,43 +455,52 @@ html, body {
   gap: 12px;
 }
 
+/* Active Power-ups: sleek vertical left-edge buff rail (never blocks boss or center arena!) */
 .powerup-strip {
+  position: fixed;
+  left: 10px;
+  top: 56px;
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  max-width: calc(100% - 170px);
+  flex-direction: column;
+  gap: 5px;
+  max-width: 118px;
+  z-index: 8;
+  pointer-events: none;
 }
 
 .pu-chip {
   display: flex;
   align-items: center;
-  gap: 7px;
-  background: rgba(12, 16, 26, 0.86);
-  backdrop-filter: blur(8px);
+  gap: 6px;
+  background: rgba(12, 16, 26, 0.84);
+  backdrop-filter: blur(6px);
   border: 1.5px solid var(--accent, var(--gold));
-  border-radius: 10px;
-  padding: 5px 10px;
-  box-shadow: 0 0 16px rgba(0, 0, 0, 0.45);
-  min-width: 96px;
+  border-radius: 8px;
+  padding: 4px 7px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
+  min-width: 82px;
 }
 
 .pu-chip-icon {
-  font-size: 16px;
+  font-size: 13px;
+  line-height: 1;
 }
 
 .pu-chip-body {
   flex: 1;
+  min-width: 0;
 }
 
 .pu-chip-name {
-  font-size: 9px;
+  font-size: 8.5px;
   font-weight: 900;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   color: var(--accent, var(--gold));
+  white-space: nowrap;
 }
 
 .pu-chip-bar {
-  height: 4px;
+  height: 3px;
   background: rgba(255, 255, 255, 0.14);
   border-radius: 999px;
   margin-top: 2px;
@@ -532,32 +542,208 @@ html, body {
   to { box-shadow: 0 0 22px rgba(255, 77, 79, 0.85); }
 }
 
-/* Event Toast */
+/* Event / Power-up Toast — compact top-right corner so it NEVER covers the Boss or center arena! */
 .event-banner {
   position: absolute;
-  top: 98px;
-  left: 50%;
-  transform: translateX(-50%);
+  top: 52px;
+  right: 14px;
+  left: auto;
+  transform: none;
+  max-width: 280px;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 9px;
   background: rgba(14, 18, 30, 0.88);
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(8px);
   border: 1.5px solid var(--gold);
-  border-radius: 14px;
-  padding: 9px 20px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), 0 0 22px rgba(255, 200, 87, 0.3);
-  animation: bannerIn 0.25s ease-out;
+  border-radius: 11px;
+  padding: 6px 12px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5), 0 0 14px rgba(255, 200, 87, 0.25);
+  animation: bannerInRight 0.22s ease-out;
+  pointer-events: none;
+  z-index: 12;
 }
 
-@keyframes bannerIn {
-  from { opacity: 0; transform: translate(-50%, -14px) scale(0.92); }
-  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+@keyframes bannerInRight {
+  from { opacity: 0; transform: translateX(18px) scale(0.95); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
 }
 
-.event-icon { font-size: 24px; }
-.event-title { font-size: 14px; font-weight: 900; letter-spacing: 0.1em; color: var(--gold); }
-.event-sub { font-size: 11px; font-weight: 700; color: var(--text); opacity: 0.9; }
+.event-icon { font-size: 18px; line-height: 1; }
+.event-title { font-size: 11px; font-weight: 900; letter-spacing: 0.08em; color: var(--gold); }
+.event-sub { font-size: 10px; font-weight: 700; color: var(--text); opacity: 0.88; }
+
+/* ===== PROMINENT "LEAVE FEEDBACK" CTA & BILINGUAL (EN / БГ) MODAL ===== */
+.feedback-hero-cta {
+  position: fixed;
+  right: 28px;
+  bottom: 28px;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 16px 24px;
+  background: linear-gradient(135deg, rgba(255, 200, 87, 0.96), rgba(245, 158, 11, 0.96));
+  color: #0b0e16;
+  border: 2px solid #fff3c4;
+  border-radius: 16px;
+  cursor: pointer;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55), 0 0 28px rgba(255, 200, 87, 0.45);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+  text-align: left;
+}
+.feedback-hero-cta:hover {
+  transform: translateY(-3px) scale(1.02);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65), 0 0 36px rgba(255, 200, 87, 0.7);
+}
+.feedback-hero-cta .fb-big {
+  font-size: 20px;
+  font-weight: 950;
+  letter-spacing: 0.06em;
+  line-height: 1.1;
+}
+.feedback-hero-cta .fb-sub {
+  font-size: 12px;
+  font-weight: 800;
+  opacity: 0.88;
+  letter-spacing: 0.03em;
+}
+.icon-btn.feedback-hud-btn {
+  background: rgba(255, 200, 87, 0.18);
+  border-color: rgba(255, 200, 87, 0.65);
+  color: #ffd166;
+  font-weight: 900;
+  padding: 4px 9px;
+}
+.icon-btn.feedback-hud-btn:hover {
+  background: rgba(255, 200, 87, 0.34);
+}
+.fb-card {
+  width: min(580px, 94vw);
+  max-height: 90vh;
+  overflow-y: auto;
+}
+.fb-lang-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+.fb-lang-pills {
+  display: inline-flex;
+  gap: 6px;
+  background: rgba(0, 0, 0, 0.35);
+  padding: 4px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.fb-lang-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 6px 12px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.fb-lang-btn.active {
+  background: rgba(56, 232, 255, 0.2);
+  border-color: #38e8ff;
+  color: #fff;
+}
+.fb-big-title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 950;
+  letter-spacing: 0.05em;
+  color: #ffd166;
+}
+.fb-subtitle {
+  margin: 4px 0 14px;
+  font-size: 14px;
+  color: #cbd5e1;
+  line-height: 1.45;
+}
+.fb-field {
+  margin-bottom: 12px;
+  text-align: left;
+}
+.fb-field label {
+  display: block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #94a3b8;
+  margin-bottom: 5px;
+}
+.fb-field input,
+.fb-field select,
+.fb-field textarea {
+  width: 100%;
+  background: rgba(8, 12, 22, 0.9);
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  color: #f8fafc;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 14px;
+  padding: 10px 12px;
+  outline: none;
+}
+.fb-field input:focus,
+.fb-field select:focus,
+.fb-field textarea:focus {
+  border-color: #38e8ff;
+  box-shadow: 0 0 0 3px rgba(56, 232, 255, 0.16);
+}
+.fb-field textarea {
+  min-height: 120px;
+  resize: vertical;
+  line-height: 1.5;
+}
+.fb-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.fb-stars {
+  display: flex;
+  gap: 6px;
+}
+.fb-star {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  font-size: 20px;
+  color: #475569;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+.fb-star.on {
+  color: #ffd166;
+  border-color: rgba(255, 209, 102, 0.65);
+  background: rgba(255, 209, 102, 0.14);
+}
+.fb-status {
+  margin-top: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  min-height: 20px;
+}
+.fb-status.ok { color: #4ade80; }
+.fb-status.err { color: #ff6b6b; }
+.fb-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
 
 /* ===== OVERLAYS ===== */
 .overlay {

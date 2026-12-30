@@ -48,6 +48,9 @@ class InputManager {
         this.captureCallback(e.code);
         return;
       }
+      // Allow typing freely (English & Bulgarian Cyrillic!) inside inputs/textareas/selects
+      const tag = e.target && e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
         e.preventDefault();
       }
@@ -1641,6 +1644,158 @@ function boot() {
     bindTouch('touch-dash', 'touchDash');
     bindTouch('touch-emp', 'touchEmp');
   }
+
+  // ===== Bilingual (EN / БГ Cyrillic) Beta Tester Feedback Modal =====
+  const fbOverlay = document.getElementById('feedback-overlay');
+  const fbForm = document.getElementById('feedback-form');
+  const fbStatus = document.getElementById('fb-status');
+  let fbLang = localStorage.getItem('db3d_fb_lang') === 'bg' ? 'bg' : 'en';
+  let fbRating = 5;
+  let fbWasPlaying = false;
+
+  const FB_COPY = {
+    en: {
+      title: 'LEAVE FEEDBACK',
+      sub: 'Share your thoughts, balance ideas, boss impressions, or bugs. You can write in English or Bulgarian (Кирилица)!',
+      nameLbl: 'YOUR NAME / NICKNAME (OPTIONAL)',
+      namePh: 'e.g. Alex',
+      catLbl: 'TOPIC',
+      ratingLbl: 'RATING',
+      msgLbl: 'SHARE YOUR THOUGHTS',
+      msgPh: 'What did you enjoy? What felt too fast/slow? Any bugs or boss ideas?',
+      submit: '✉ SEND FEEDBACK',
+      sending: 'Sending...',
+      sent: '✓ Thank you! Your feedback was saved.',
+      sentLocal: '✓ Saved locally (Cloudflare KV active on live site).',
+      errEmpty: 'Please write a short message first.',
+      review: 'View All Feedback ↗'
+    },
+    bg: {
+      title: 'ОСТАВИ ОТЗИВ',
+      sub: 'Сподели мнението си, идеи за баланс, впечатления от босовете или бъгове. Можеш да пишеш свободно на български (кирилица) или английски!',
+      nameLbl: 'ИМЕ / ПРЯКОР (ПО ЖЕЛАНИЕ)',
+      namePh: 'напр. Иван',
+      catLbl: 'КАТЕГОРИЯ',
+      ratingLbl: 'ОЦЕНКА',
+      msgLbl: 'СПОДЕЛИ МНЕНИЕТО СИ',
+      msgPh: 'Какво ти хареса? Как е скоростта и управлението? Има ли бъгове или идеи за босовете?',
+      submit: '✉ ИЗПРАТИ ОТЗИВ',
+      sending: 'Изпращане...',
+      sent: '✓ Благодарим! Отзивът ти беше записан успешно.',
+      sentLocal: '✓ Записано локално (облачният запис работи на онлайн страницата).',
+      errEmpty: 'Моля, напиши кратко съобщение.',
+      review: 'Преглед на всички отзиви ↗'
+    }
+  };
+
+  function applyFbLang(lang) {
+    fbLang = lang === 'bg' ? 'bg' : 'en';
+    try { localStorage.setItem('db3d_fb_lang', fbLang); } catch {}
+    const c = FB_COPY[fbLang];
+    const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    setT('fb-title', c.title);
+    setT('fb-subtitle', c.sub);
+    setT('fb-lbl-name', c.nameLbl);
+    setT('fb-lbl-cat', c.catLbl);
+    setT('fb-lbl-rating', c.ratingLbl);
+    setT('fb-lbl-msg', c.msgLbl);
+    setT('fb-submit-btn', c.submit);
+    setT('fb-review-link', c.review);
+    const nameIn = document.getElementById('fb-name');
+    const msgIn = document.getElementById('fb-msg');
+    if (nameIn) nameIn.placeholder = c.namePh;
+    if (msgIn) msgIn.placeholder = c.msgPh;
+    document.querySelectorAll('.fb-lang-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.fblang === fbLang);
+    });
+  }
+
+  function openFeedbackModal() {
+    if (!fbOverlay) return;
+    fbWasPlaying = game.mode === 'playing';
+    if (fbWasPlaying) game.togglePause(true);
+    applyFbLang(fbLang);
+    if (fbStatus) { fbStatus.textContent = ''; fbStatus.className = 'fb-status'; }
+    fbOverlay.classList.remove('hidden');
+    setTimeout(() => document.getElementById('fb-msg')?.focus(), 60);
+  }
+
+  function closeFeedbackModal() {
+    if (!fbOverlay) return;
+    fbOverlay.classList.add('hidden');
+    if (fbWasPlaying && game.mode === 'paused') {
+      game.togglePause(false);
+    }
+    fbWasPlaying = false;
+  }
+
+  document.querySelectorAll('.js-open-feedback').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openFeedbackModal();
+    });
+  });
+  document.getElementById('btn-fb-close')?.addEventListener('click', closeFeedbackModal);
+  fbOverlay?.addEventListener('click', (e) => {
+    if (e.target === fbOverlay) closeFeedbackModal();
+  });
+  document.querySelectorAll('.fb-lang-btn').forEach(btn => {
+    btn.addEventListener('click', () => applyFbLang(btn.dataset.fblang));
+  });
+  document.querySelectorAll('#fb-stars .fb-star').forEach(btn => {
+    btn.addEventListener('click', () => {
+      fbRating = Number(btn.dataset.val) || 5;
+      document.querySelectorAll('#fb-stars .fb-star').forEach(s => {
+        s.classList.toggle('on', Number(s.dataset.val) <= fbRating);
+      });
+    });
+  });
+  fbForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const c = FB_COPY[fbLang];
+    const msgEl = document.getElementById('fb-msg');
+    const nameEl = document.getElementById('fb-name');
+    const catEl = document.getElementById('fb-cat');
+    const submitBtn = document.getElementById('fb-submit-btn');
+    const message = (msgEl?.value || '').trim();
+    if (!message) {
+      if (fbStatus) { fbStatus.textContent = c.errEmpty; fbStatus.className = 'fb-status err'; }
+      return;
+    }
+    const payload = {
+      name: (nameEl?.value || '').trim() || (fbLang === 'bg' ? 'Анонимен' : 'Anonymous'),
+      rating: fbRating,
+      category: catEl?.value || 'gameplay',
+      lang: fbLang,
+      message,
+      stage: `OP-${String((game.stageIndex || 0) + 1).padStart(2, '0')} (${game.mode})`,
+      viewport: `${window.innerWidth}x${window.innerHeight}`,
+      build: 'v48',
+      createdAt: new Date().toISOString()
+    };
+    if (submitBtn) submitBtn.disabled = true;
+    if (fbStatus) { fbStatus.textContent = c.sending; fbStatus.className = 'fb-status'; }
+    try {
+      const res = await fetch('/api/feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json; charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      if (msgEl) msgEl.value = '';
+      if (fbStatus) { fbStatus.textContent = c.sent; fbStatus.className = 'fb-status ok'; }
+    } catch {
+      try {
+        const arr = JSON.parse(localStorage.getItem('db3d_local_feedback') || '[]');
+        arr.unshift(payload);
+        localStorage.setItem('db3d_local_feedback', JSON.stringify(arr.slice(0, 200)));
+      } catch {}
+      if (msgEl) msgEl.value = '';
+      if (fbStatus) { fbStatus.textContent = c.sentLocal; fbStatus.className = 'fb-status ok'; }
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
 
   // Responsive resizing
   const onResize = () => renderer.resize();

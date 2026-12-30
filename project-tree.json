@@ -2,14 +2,20 @@
   "displayName": "DEFENSE BUDGET (battle-tank-3d)",
   "tagline": "800 billion for ONE tank — Steam-quality toy-diorama 3D tank defense",
   "status": "In Progress",
-  "phase": "Build ?v=47 · Beta Testing Ground Live",
+  "phase": "Build ?v=48 · Beta Testing Ground + Bilingual Feedback Live",
   "accentColor": "#f59e0b",
   "links": [
     {
       "category": "Live Website",
       "label": "Cloudflare Pages Beta Testing Ground (battle-tank-3d.pages.dev)",
       "url": "https://battle-tank-3d.pages.dev",
-      "note": "Auto-deployed from GitHub main branch — flat full-screen 29×17 widescreen arena, 25% slower tactical speed, rechargeable Blink, and Military-Unit-to-Robot bosses."
+      "note": "Auto-deployed from GitHub main — flat 29×17 widescreen arena, 25% slower pace, rechargeable Blink, transforming bosses, side-rail powerups & EN/BG feedback."
+    },
+    {
+      "category": "Dashboard",
+      "label": "Beta Tester Feedback Review Dashboard (feedback.html)",
+      "url": "https://battle-tank-3d.pages.dev/feedback.html",
+      "note": "Live Cloudflare KV viewer for all English & Bulgarian Cyrillic beta tester feedback with search, filters, and UTF-8 CSV/JSON export."
     },
     {
       "category": "GitHub Repo",

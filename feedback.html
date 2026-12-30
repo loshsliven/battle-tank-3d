@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DEFENSE BUDGET — Beta Feedback Review</title>
+  <style>
+    :root {
+      --bg: #0b0e16;
+      --panel: #131826;
+      --border: rgba(255, 200, 87, 0.28);
+      --gold: #ffc857;
+      --cyan: #38e8ff;
+      --green: #4ade80;
+      --text: #eef2ff;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: radial-gradient(circle at top, #182036, var(--bg) 60%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px 18px 60px;
+    }
+    .wrap { max-width: 1040px; margin: 0 auto; }
+    .hdr {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 14px; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 16px;
+    }
+    .hdr h1 { margin: 0; font-size: 26px; letter-spacing: 0.06em; color: var(--gold); }
+    .hdr p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    button, a.btn {
+      background: rgba(56, 232, 255, 0.12);
+      border: 1px solid rgba(56, 232, 255, 0.45);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    button:hover, a.btn:hover { background: rgba(56, 232, 255, 0.24); }
+    button.gold { background: rgba(255, 200, 87, 0.16); border-color: var(--gold); color: var(--gold); }
+    .stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px; margin-bottom: 18px;
+    }
+    .stat {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+    }
+    .stat .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+    .stat .val { font-size: 26px; font-weight: 900; color: var(--gold); margin-top: 4px; }
+    .filters {
+      display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px;
+      background: var(--panel); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 12px;
+    }
+    .filters input, .filters select {
+      background: #0b0f1a; border: 1px solid rgba(255,255,255,0.18); color: var(--text);
+      padding: 8px 12px; border-radius: 8px; font-size: 13px;
+    }
+    .filters input { flex: 1; min-width: 200px; }
+    .list { display: flex; flex-direction: column; gap: 12px; }
+    .card {
+      background: var(--panel); border: 1px solid rgba(255,255,255,0.12);
+      border-left: 4px solid var(--gold); border-radius: 12px; padding: 16px;
+    }
+    .card-top {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 8px; margin-bottom: 10px;
+    }
+    .author { font-weight: 800; font-size: 15px; color: #fff; }
+    .stars { color: var(--gold); letter-spacing: 2px; font-size: 14px; }
+    .pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .pill {
+      font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+      background: rgba(56, 232, 255, 0.14); color: var(--cyan); border: 1px solid rgba(56, 232, 255, 0.3);
+      text-transform: uppercase;
+    }
+    .pill.bg { background: rgba(74, 222, 128, 0.15); color: var(--green); border-color: rgba(74, 222, 128, 0.35); }
+    .meta { font-size: 11px; color: var(--muted); }
+    .msg {
+      white-space: pre-wrap; line-height: 1.55; font-size: 15px; color: #f8fafc;
+      background: rgba(0,0,0,0.25); padding: 12px 14px; border-radius: 8px;
+    }
+    .empty {
+      text-align: center; padding: 48px 20px; color: var(--muted);
+      background: var(--panel); border-radius: 12px; border: 1px dashed rgba(255,255,255,0.18);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hdr">
+      <div>
+        <h1>DEFENSE BUDGET · BETA FEEDBACK REVIEW</h1>
+        <p>All tester submissions in English &amp; Bulgarian (Cyrillic) · Live from Cloudflare KV</p>
+      </div>
+      <div class="btn-row">
+        <a class="btn" href="./index.html">← Back to Game</a>
+        <button id="btn-refresh">↻ Refresh</button>
+        <button id="btn-csv" class="gold">⬇ Export CSV (UTF-8)</button>
+        <button id="btn-json">⬇ Export JSON</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="lbl">Total Feedback</div><div class="val" id="st-total">0</div></div>
+      <div class="stat"><div class="lbl">Average Rating</div><div class="val" id="st-avg">—</div></div>
+      <div class="stat"><div class="lbl">English / Български</div><div class="val" id="st-lang">0 / 0</div></div>
+    </div>
+
+    <div class="filters">
+      <input id="f-search" type="text" placeholder="Search feedback (English or Български)..." />
+      <select id="f-cat">
+        <option value="all">All Categories</option>
+        <option value="gameplay">Gameplay / Геймплей</option>
+        <option value="bosses">Bosses / Босове</option>
+        <option value="controls">Speed &amp; Controls / Скорост</option>
+        <option value="bug">Bug / Бъг</option>
+        <option value="idea">Idea / Идея</option>
+      </select>
+      <select id="f-lang">
+        <option value="all">All Languages</option>
+        <option value="en">English (EN)</option>
+        <option value="bg">Български (BG)</option>
+      </select>
+    </div>
+
+    <div id="list" class="list">
+      <div class="empty">Loading feedback...</div>
+    </div>
+  </div>
+
+  <script>
+    let allItems = [];
+
+    function esc(s) {
+      return String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[m]));
+    }
+
+    async function loadFeedback() {
+      const listEl = document.getElementById('list');
+      listEl.innerHTML = '<div class="empty">Loading feedback...</div>';
+      try {
+        const res = await fetch('/api/feedback', { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        allItems = Array.isArray(data.items) ? data.items : [];
+      } catch {
+        // Local preview fallback
+        try {
+          allItems = JSON.parse(localStorage.getItem('db3d_local_feedback') || '[]');
+        } catch {
+          allItems = [];
+        }
+      }
+      render();
+    }
+
+    function filtered() {
+      const q = (document.getElementById('f-search').value || '').trim().toLowerCase();
+      const cat = document.getElementById('f-cat').value;
+      const lang = document.getElementById('f-lang').value;
+      return allItems.filter(it => {
+        if (cat !== 'all' && it.category !== cat) return false;
+        if (lang !== 'all' && it.lang !== lang) return false;
+        if (q) {
+          const hay = `${it.name || ''} ${it.message || ''} ${it.category || ''} ${it.stage || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function render() {
+      document.getElementById('st-total').textContent = String(allItems.length);
+      const avg = allItems.length ? (allItems.reduce((s, x) => s + (Number(x.rating) || 5), 0) / allItems.length).toFixed(1) + ' ★' : '—';
+      document.getElementById('st-avg').textContent = avg;
+      const enCnt = allItems.filter(x => x.lang !== 'bg').length;
+      const bgCnt = allItems.filter(x => x.lang === 'bg').length;
+      document.getElementById('st-lang').textContent = `${enCnt} / ${bgCnt}`;
+
+      const items = filtered();
+      const listEl = document.getElementById('list');
+      if (!items.length) {
+        listEl.innerHTML = '<div class="empty">No feedback entries match your filter yet.</div>';
+        return;
+      }
+      listEl.innerHTML = items.map(it => {
+        const stars = '★'.repeat(Math.max(1, Math.min(5, Number(it.rating) || 5))) + '☆'.repeat(5 - Math.max(1, Math.min(5, Number(it.rating) || 5)));
+        const dt = it.createdAt ? new Date(it.createdAt).toLocaleString() : '';
+        return `
+          <div class="card">
+            <div class="card-top">
+              <div>
+                <span class="author">${esc(it.name || 'Anonymous')}</span>
+                <span class="stars" style="margin-left:10px">${stars}</span>
+              </div>
+              <div class="pills">
+                <span class="pill">${esc(it.category || 'gameplay')}</span>
+                <span class="pill ${it.lang === 'bg' ? 'bg' : ''}">${it.lang === 'bg' ? 'БГ' : 'EN'}</span>
+                ${it.stage ? `<span class="meta">${esc(it.stage)}</span>` : ''}
+                ${it.viewport ? `<span class="meta">· ${esc(it.viewport)}</span>` : ''}
+                <span class="meta">· ${esc(dt)}</span>
+              </div>
+            </div>
+            <div class="msg">${esc(it.message)}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    document.getElementById('btn-refresh').onclick = loadFeedback;
+    document.getElementById('f-search').oninput = render;
+    document.getElementById('f-cat').onchange = render;
+    document.getElementById('f-lang').onchange = render;
+    document.getElementById('btn-json').onclick = () => {
+      downloadFile('defense-budget-feedback.json', JSON.stringify(allItems, null, 2), 'application/json;charset=utf-8');
+    };
+    document.getElementById('btn-csv').onclick = () => {
+      const cols = ['createdAt', 'name', 'rating', 'category', 'lang', 'stage', 'viewport', 'build', 'message'];
+      const escCsv = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+      const rows = [cols.join(','), ...allItems.map(it => cols.map(c => escCsv(it[c])).join(','))];
+      // UTF-8 BOM (\uFEFF) ensures Excel displays Bulgarian Cyrillic cleanly!
+      downloadFile('defense-budget-feedback.csv', '\uFEFF' + rows.join('\n'), 'text/csv;charset=utf-8');
+    };
+
+    loadFeedback();
+  </script>
+</body>
+</html>

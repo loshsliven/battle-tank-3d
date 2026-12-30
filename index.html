@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="description" content="Defense Budget — Tactical toy-diorama tank defense with destructible fortresses, unhinged bosses, mouse-aimed turrets, and questionable municipal spending." />
   <title>DEFENSE BUDGET — Tactical Tank Satire</title>
-  <link rel="stylesheet" href="./styles.css?v=45" />
+  <link rel="stylesheet" href="./styles.css?v=48" />
 </head>
 <body>
   <div id="app">
@@ -85,6 +85,9 @@
           </div>
 
           <div class="hud-controls-mini">
+            <button id="btn-hud-feedback" class="icon-btn slim feedback-hud-btn js-open-feedback" title="Leave Feedback / Остави отзив">
+              <span>💬 FEEDBACK</span>
+            </button>
             <button id="btn-camera" class="icon-btn slim" title="Switch Camera">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
               <span id="cam-label">TACTICAL 3D</span>
@@ -245,13 +248,18 @@
           <span id="pad-indicator" class="aaa-pill pad-off">🎮 NO PAD</span>
           <a class="aaa-pill" href="./assets.html" style="text-decoration:none;color:inherit;">📦 ASSETS</a>
           <span class="aaa-score">HI <strong id="nes-high-score">000000</strong></span>
-          <span class="aaa-pill" style="opacity:0.65;">v46</span>
+          <span class="aaa-pill" style="opacity:0.65;">v48</span>
         </div>
         <!-- Hidden legacy compat tags -->
         <span id="nes-p1-score" class="hidden">000000</span>
         <span id="nes-stage-val" class="hidden">01</span>
         <div id="title-controls-summary" class="hidden"></div>
       </div>
+      <!-- Big, Impossible-to-Miss Beta Tester Feedback CTA -->
+      <button type="button" class="feedback-hero-cta js-open-feedback" id="btn-title-feedback">
+        <span class="fb-big">💬 LEAVE FEEDBACK</span>
+        <span class="fb-sub">Share your thoughts · Сподели мнение (EN / БГ)</span>
+      </button>
     </div>
 
     <!-- Campaign Mission Briefing / Lore Selector Overlay -->
@@ -327,6 +335,7 @@
             <button id="btn-resume" class="pause-btn primary" type="button"><span>RESUME OPERATION</span><span class="p-hint">P / ESC</span></button>
             <button id="btn-pause-help" class="pause-btn" type="button"><span>OPTIONS · KEYS · AUDIO</span><span class="p-hint">VIEW · SFX</span></button>
             <button id="btn-restart-stage" class="pause-btn" type="button"><span>RESTART SECTOR</span><span class="p-hint">R</span></button>
+            <button id="btn-pause-feedback" class="pause-btn js-open-feedback" type="button"><span>💬 LEAVE FEEDBACK</span><span class="p-hint">EN / БГ</span></button>
             <button id="btn-quit" class="pause-btn danger" type="button"><span>RETURN TO TITLE</span><span class="p-hint">MENU</span></button>
           </nav>
           <div class="cam-picker-block">
@@ -373,6 +382,7 @@
         <div class="vic-actions">
           <button id="btn-next-stage" class="vic-btn primary" type="button">NEXT OPERATION →</button>
           <button id="btn-clear-garage" class="vic-btn ghost" type="button">🛠 OPEN HANGAR</button>
+          <button id="btn-clear-feedback" class="vic-btn ghost js-open-feedback" type="button">💬 LEAVE FEEDBACK</button>
         </div>
       </div>
     </div>
@@ -387,6 +397,7 @@
           <div id="go-stats" class="stats-grid"></div>
           <div class="modal-actions">
             <button id="btn-retry" class="btn-primary">↺ REDEPLOY</button>
+            <button id="btn-go-feedback" class="btn-secondary js-open-feedback" type="button">💬 LEAVE FEEDBACK</button>
             <button id="btn-go-menu" class="btn-ghost">⌂ TITLE MENU</button>
           </div>
         </div>
@@ -615,6 +626,66 @@
       </div>
     </div>
 
+    <!-- Bilingual (EN / БГ Cyrillic) Beta Tester Feedback Overlay -->
+    <div id="feedback-overlay" class="overlay hidden">
+      <div class="modal-card fb-card dossier-panel">
+        <div class="aar-hazard"></div>
+        <div class="dossier-inner">
+          <div class="fb-lang-bar">
+            <div class="fb-lang-pills" role="group" aria-label="Language">
+              <button type="button" class="fb-lang-btn active" data-fblang="en">🇬🇧 ENGLISH</button>
+              <button type="button" class="fb-lang-btn" data-fblang="bg">🇧🇬 БЪЛГАРСКИ</button>
+            </div>
+            <button id="btn-fb-close" class="icon-btn close-btn" type="button" title="Close">✕</button>
+          </div>
+
+          <h2 class="fb-big-title" id="fb-title">LEAVE FEEDBACK</h2>
+          <p class="fb-subtitle" id="fb-subtitle">Share your thoughts, balance ideas, boss impressions, or bugs. You can write in English or Bulgarian (Кирилица)!</p>
+
+          <form id="feedback-form">
+            <div class="fb-row-2">
+              <div class="fb-field">
+                <label for="fb-name" id="fb-lbl-name">YOUR NAME / NICKNAME (OPTIONAL)</label>
+                <input id="fb-name" type="text" maxlength="60" placeholder="e.g. Alex / Алекс" />
+              </div>
+              <div class="fb-field">
+                <label for="fb-cat" id="fb-lbl-cat">TOPIC</label>
+                <select id="fb-cat">
+                  <option value="gameplay">Gameplay &amp; Map / Геймплей и карта</option>
+                  <option value="bosses">Bosses &amp; Robots / Босове и роботи</option>
+                  <option value="controls">Speed &amp; Controls / Скорост и управление</option>
+                  <option value="bug">Bug Report / Бъг</option>
+                  <option value="idea">Suggestion / Идея</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="fb-field">
+              <label id="fb-lbl-rating">RATING</label>
+              <div class="fb-stars" id="fb-stars">
+                <button type="button" class="fb-star on" data-val="1">★</button>
+                <button type="button" class="fb-star on" data-val="2">★</button>
+                <button type="button" class="fb-star on" data-val="3">★</button>
+                <button type="button" class="fb-star on" data-val="4">★</button>
+                <button type="button" class="fb-star on" data-val="5">★</button>
+              </div>
+            </div>
+
+            <div class="fb-field">
+              <label for="fb-msg" id="fb-lbl-msg">SHARE YOUR THOUGHTS</label>
+              <textarea id="fb-msg" required maxlength="3000" placeholder="Write your thoughts here... / Напиши мнението си тук..."></textarea>
+            </div>
+
+            <div class="fb-actions">
+              <a href="./feedback.html" target="_blank" rel="noopener" style="font-size:12px;color:#94a3b8;text-decoration:underline;" id="fb-review-link">View All Feedback ↗</a>
+              <button type="submit" class="btn-primary" id="fb-submit-btn">✉ SEND FEEDBACK</button>
+            </div>
+            <div class="fb-status" id="fb-status"></div>
+          </form>
+        </div>
+      </div>
+    </div>
+
     <!-- WebGL Unsupported Fallback -->
     <div id="webgl-error" class="overlay hidden">
       <div class="modal-card dossier-panel">
@@ -627,6 +698,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=47"></script>
+  <script type="module" src="./src/main.js?v=48"></script>
 </body>
 </html>
