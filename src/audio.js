@@ -709,6 +709,78 @@ export class SoundEngine {
     this._toneTo(2860, 620, 0.26, 'sine', 0.15, 0.03, dest);
   }
 
+  // Multi-Stage Rail Laser Charge SFX (Stage 1: Ignition, Stage 2: Harmonic Lock, Stage 3: Overcharge Whine)
+  playLaserChargeStage(stage = 1, wx = null, wz = null) {
+    if (!this._canPlay('weapons')) return;
+    const dest = this._spatial(wx, wz, 0.35);
+    if (stage === 1) {
+      // Stage 1 (0.0s - 1.15s): Deep capacitor spool-up + mechanical relay click
+      this._noiseTo(0.025, 3200, 1200, 0.12, 'bandpass', 0, dest, 3.0);
+      this._toneTo(68, 155, 0.95, 'sine', 0.20, 0.01, dest);
+      this._toneTo(136, 260, 0.90, 'triangle', 0.10, 0.02, dest);
+    } else if (stage === 2) {
+      // Stage 2 (1.15s - 2.3s): Dual-detuned magnetic rail harmonic rise + crisp lock pulse
+      this._toneTo(185, 410, 0.95, 'sawtooth', 0.14, 0, dest);
+      this._toneTo(189, 418, 0.95, 'sawtooth', 0.12, 0, dest);
+      this._toneTo(540, 920, 0.85, 'triangle', 0.10, 0.04, dest);
+      this._noiseTo(0.04, 4200, 2200, 0.14, 'bandpass', 0, dest, 2.8);
+    } else {
+      // Stage 3 (2.3s - 3.5s): High-tension plasma overcharge turbine whine + sub rumble
+      this._toneTo(420, 1240, 1.05, 'sawtooth', 0.16, 0, dest);
+      this._toneTo(426, 1255, 1.05, 'triangle', 0.13, 0, dest);
+      this._toneTo(95, 175, 1.0, 'sine', 0.24, 0, dest);
+      this._noiseTo(0.85, 1800, 5200, 0.13, 'bandpass', 0.05, dest, 2.2);
+    }
+  }
+
+  // Stage 4 (3.5s MAX READY): Iconic AAA sci-fi crystalline harmonic lock-on chord + bass thump
+  playLaserChargeReady(wx = null, wz = null) {
+    if (!this._canPlay('weapons')) return;
+    const dest = this._spatial(wx, wz, 0.30);
+    this._toneTo(118, 44, 0.24, 'sine', 0.34, 0, dest);
+    this._toneTo(880, 880, 0.38, 'sine', 0.18, 0, dest);
+    this._toneTo(1318.5, 1318.5, 0.42, 'triangle', 0.15, 0.02, dest);
+    this._toneTo(1760, 1760, 0.48, 'sine', 0.14, 0.04, dest);
+    this._noiseTo(0.05, 5800, 2600, 0.16, 'highpass', 0, dest);
+  }
+
+  // Stage-Scaled Rail Laser Discharge (Stage 0 weak zap -> Stage 3 MASSIVE AAA Movie Orbital Railcannon!)
+  playLaserBlast(stage = 0, wx = null, wz = null) {
+    if (!this._canPlay('weapons')) return;
+    const dest = this._spatial(wx, wz, 0.42);
+    if (stage <= 0) {
+      // Uncharged quick tap: weak thin zap
+      this._toneTo(1150, 340, 0.13, 'triangle', 0.14, 0, dest);
+      this._noiseTo(0.03, 3600, 1200, 0.10, 'bandpass', 0, dest, 2.5);
+    } else if (stage === 1) {
+      // Low charge: crisp tactical pulse
+      this._toneTo(1480, 210, 0.24, 'sawtooth', 0.20, 0, dest);
+      this._toneTo(130, 52, 0.18, 'sine', 0.22, 0, dest);
+      this._noiseTo(0.06, 4200, 1100, 0.18, 'bandpass', 0, dest, 2.0);
+    } else if (stage === 2) {
+      // High charge: heavy rail bolt
+      this._toneTo(1960, 125, 0.38, 'sawtooth', 0.26, 0, dest);
+      this._toneTo(980, 78, 0.36, 'square', 0.16, 0.01, dest);
+      this._toneTo(150, 36, 0.34, 'sine', 0.34, 0, dest);
+      this._noiseTo(0.18, 3800, 520, 0.26, 'bandpass', 0, dest, 1.6);
+    } else {
+      // STAGE 3 (3.5s FULL CHARGE): PROMINENT AAA / MOVIE ORBITAL RAILCANNON DISCHARGE!
+      // 1. Razor-sharp hyper-metallic rail-crack transient
+      this._noiseTo(0.055, 6800, 1800, 0.44, 'bandpass', 0, dest, 2.4);
+      this._toneTo(3600, 520, 0.14, 'square', 0.24, 0, dest);
+      // 2. Seismic sub-bass drop (movie theater chest-thump!)
+      this._toneTo(160, 24, 0.95, 'sine', 0.56, 0.005, dest);
+      this._toneTo(92, 20, 0.85, 'triangle', 0.38, 0.01, dest);
+      // 3. Dual-detuned roaring plasma rail scream + wide filtered shockwave
+      this._toneTo(1040, 68, 0.68, 'sawtooth', 0.30, 0.01, dest);
+      this._toneTo(1058, 72, 0.68, 'sawtooth', 0.26, 0.015, dest);
+      this._noiseTo(0.88, 2600, 150, 0.42, 'lowpass', 0.01, dest);
+      // 4. Shimmering sci-fi harmonic tail decay
+      this._toneTo(2640, 480, 1.05, 'sine', 0.18, 0.05, dest);
+      this._toneTo(1760, 310, 1.15, 'triangle', 0.14, 0.07, dest);
+    }
+  }
+
   playMissile(wx = null, wz = null) {
     if (!this._canPlay('weapons')) return;
     const dest = this._spatial(wx, wz, 0.38);

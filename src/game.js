@@ -34,6 +34,7 @@ export class BattleCityGame {
     this.progress = progress;
     this.gameMode = 'campaign'; // 'campaign' | 'survival'
     this.splitScreen = false;
+    this.laserSightEnabled = false; // Optional subtle 3D barrel trace line (Settings toggle)
     this.survivalWave = 1;
     this.survivalTime = 0;
     this.customStage = null;
@@ -431,6 +432,7 @@ export class BattleCityGame {
       parryCd: 0,
       parryFlash: 0,
       laserCharge: 0,
+      laserChargeStage: 0,
       laserMaxPopped: false,
       ambushTimer: 0,
       slowTimer: 0,
@@ -1844,25 +1846,32 @@ export class BattleCityGame {
     if (isLaserSel && p.ammo[p.weaponIdx] > 0 && p.altCd <= 0) {
       if (ctrl.alt) {
         p.laserCharge = Math.min(3.5, (p.laserCharge || 0) + dt);
+        // Trigger distinct AAA custom SFX at each charge stage (0s -> 1.15s -> 2.3s -> 3.5s MAX!)
+        const wantStage = p.laserCharge >= 2.3 ? 3 : p.laserCharge >= 1.15 ? 2 : 1;
+        if ((p.laserChargeStage || 0) < wantStage) {
+          p.laserChargeStage = wantStage;
+          this.audio.playLaserChargeStage(wantStage, p.x, p.z);
+        }
         if (Math.random() < 0.45) {
           const lfx = Math.sin(p.turretYaw), lfz = Math.cos(p.turretYaw);
-          this._addSpark(p.x + lfx * 0.78, 0.56, p.z + lfz * 0.78, p.laserCharge >= 3.3 ? [1.0, 0.88, 0.35] : [0.91, 0.47, 0.98], 0.16);
+          this._addSpark(p.x + lfx * 0.78, 0.56, p.z + lfz * 0.78, p.laserCharge >= 3.35 ? [1.0, 0.88, 0.35] : [0.91, 0.47, 0.98], 0.16);
         }
-        if (p.laserCharge >= 3.3 && !p.laserMaxPopped) {
+        if (p.laserCharge >= 3.4 && !p.laserMaxPopped) {
           p.laserMaxPopped = true;
-          this.audio.playShieldPing(p.x, p.z);
-          this._spawnRing(p.x, 0.35, p.z, 1.5, [1.0, 0.84, 0.25], 0.35);
-          this._addFloatPop(p.x, 1.25, p.z, '⚡ LASER MAX CHARGE!', '#ffd166', 15);
+          this.audio.playLaserChargeReady(p.x, p.z);
+          this._spawnRing(p.x, 0.35, p.z, 1.85, [1.0, 0.86, 0.25], 0.42);
+          this._addFloatPop(p.x, 1.25, p.z, '⚡ RAIL MAX CHARGE!', '#ffd166', 16);
         }
       } else if ((p.laserCharge || 0) > 0) {
         const chargeFrac = clamp((p.laserCharge || 0) / 3.5, 0, 1);
         p.laserCharge = 0;
+        p.laserChargeStage = 0;
         p.laserMaxPopped = false;
         p.lastShotAge = 0;
         this._fireSecondaryWeapon(p, chargeFrac);
       }
     } else {
-      if (!isLaserSel) { p.laserCharge = 0; p.laserMaxPopped = false; }
+      if (!isLaserSel) { p.laserCharge = 0; p.laserChargeStage = 0; p.laserMaxPopped = false; }
       if (ctrl.alt && p.altCd <= 0) {
         p.lastShotAge = 0;
         this._fireSecondaryWeapon(p, 0);
@@ -1906,7 +1915,8 @@ export class BattleCityGame {
       }
       this._addSpark(muzzleX, 0.52, muzzleZ, [1.0, 0.7, 0.3], 0.45);
     } else if (w.id === 'laser') {
-      this.audio.playLaser(muzzleX, muzzleZ);
+      const blastStage = chargeFrac >= 0.95 ? 3 : chargeFrac >= 0.55 ? 2 : chargeFrac >= 0.15 ? 1 : 0;
+      this.audio.playLaserBlast(blastStage, muzzleX, muzzleZ);
       this._fireLaser(p, muzzleX, muzzleZ, fx, fz, chargeFrac);
     } else if (w.id === 'missile') {
       this.audio.playMissile(muzzleX, muzzleZ);
@@ -2312,14 +2322,14 @@ export class BattleCityGame {
           this._explodeBarrel(b, p);
         }
       }
-      // Charge-Scaled Rail Damage: 14 uncharged -> up to 130 MAX 3.5s Charge!
-      const lDmg = isMax ? 130 : isUncharged ? 14 : Math.round(18 + chargeFrac * 84);
+      // Charge-Scaled Rail Damage: 14 uncharged -> 165 MAX 3.5s Charge (HIGHEST DMG in game!)
+      const lDmg = isMax ? 165 : isUncharged ? 14 : Math.round(20 + chargeFrac * 105);
       for (const e of this.enemies) {
-        if (e.alive && !hitEnemies.has(e) && Math.hypot(cx - e.x, cz - e.z) < e.radius + (isMax ? 0.34 : 0.22)) {
+        if (e.alive && !hitEnemies.has(e) && Math.hypot(cx - e.x, cz - e.z) < e.radius + (isMax ? 0.38 : 0.22)) {
           hitEnemies.add(e);
           if (isMax) {
-            this._addFloatPop(e.x, 1.45, e.z, `MAX RAIL CRIT! -${lDmg}`, '#ffd166', 18);
-            this._spawnRing(e.x, 0.35, e.z, 2.4, [1.0, 0.84, 0.25], 0.48);
+            this._addFloatPop(e.x, 1.5, e.z, `MAX RAIL OBLITERATE! -${lDmg}`, '#ffd166', 19);
+            this._spawnRing(e.x, 0.35, e.z, 2.8, [1.0, 0.86, 0.25], 0.55);
           } else if (isUncharged) {
             this._addFloatPop(e.x, 1.25, e.z, `UNCHARGED -${lDmg}`, '#94a3b8', 13);
           }
@@ -2332,12 +2342,19 @@ export class BattleCityGame {
       x: sx, z: sz,
       yaw: Math.atan2(fx, fz),
       length: dist,
-      life: isMax ? 0.42 : 0.24,
-      maxLife: isMax ? 0.42 : 0.24,
-      color: isMax ? [1.0, 0.84, 0.25] : isUncharged ? [0.72, 0.52, 0.88] : [0.92, 0.38, 1.0]
+      life: isMax ? 0.55 : 0.24,
+      maxLife: isMax ? 0.55 : 0.24,
+      color: isMax ? [1.0, 0.88, 0.28] : isUncharged ? [0.72, 0.52, 0.88] : [0.92, 0.38, 1.0]
     });
-    this._addSpark(endX, 0.5, endZ, isMax ? [1.0, 0.9, 0.4] : [1.0, 0.55, 1.0], isMax ? 0.8 : 0.45);
-    this.shake = Math.max(this.shake, isMax ? 0.48 : 0.16);
+    this._addSpark(endX, 0.5, endZ, isMax ? [1.0, 0.92, 0.45] : [1.0, 0.55, 1.0], isMax ? 1.0 : 0.45);
+    if (isMax) {
+      this.hitstop = 0.065;
+      this.flashColor = '#fff4c2';
+      this.flashAlpha = 0.32;
+      this.shake = Math.max(this.shake, 0.68);
+    } else {
+      this.shake = Math.max(this.shake, 0.16);
+    }
   }
 
   _triggerEMP(p) {
@@ -3499,9 +3516,23 @@ export class BattleCityGame {
     if (e.type === 'boss' && e.phase2 && !isWeak) {
       finalDmg *= 0.8; // Armored Phase 2 — exploit weapon weaknesses & combos!
     }
-    // Tactical High Ground Bonus: shooting downhill from a raised terrace deals +20% DMG!
+    // Directional Armor / Weak-Spot Flanking Crits: hitting a tank or boss from the REAR or SIDES deals ×1.5 CRIT!
+    let flankCrit = false;
+    if (owner && fromX !== null && fromZ !== null && dmgType !== 'flame') {
+      const toAttX = fromX - e.x, toAttZ = fromZ - e.z;
+      const len = Math.hypot(toAttX, toAttZ) || 1;
+      const dot = (toAttX / len) * Math.sin(e.yaw) + (toAttZ / len) * Math.cos(e.yaw);
+      if (dot <= 0.45) {
+        flankCrit = true;
+        finalDmg *= 1.5;
+        const lbl = dot < -0.45 ? 'REAR CRIT ×1.5!' : 'FLANK ×1.5!';
+        if (!comboPop) comboPop = lbl;
+        this._spawnRing(e.x, 0.32, e.z, 1.45, [1.0, 0.84, 0.22], 0.32);
+        this._addSpark(e.x, 0.65, e.z, [1.0, 0.88, 0.28], 0.35);
+      }
+    }
     let highGround = false;
-    if (this.hasElevation && owner && typeof owner.x === 'number') {
+    if (false && this.hasElevation && owner && typeof owner.x === 'number') {
       const oY = this.getElevAt(owner.x, owner.z);
       const eY = this.getElevAt(e.x, e.z);
       if (oY > eY + 0.32) {
@@ -4706,29 +4737,49 @@ export class BattleCityGame {
       r.addParticle(pt.x, pt.y, pt.z, pt.size * (0.65 + (1 - a) * 0.6), pt.color[0], pt.color[1], pt.color[2], a);
     }
 
-    // Interactive Raycasted 3D Aim Sightline + Impact Ring (stops at FIRST wall / barrel / enemy!)
+    // Diegetic Ground-Only Aiming (zero DOM text clutter!) + Optional Laser Sight Toggle!
     this._lastAimRay = null;
     if (this.mode === 'playing' && this.players[0] && this.players[0].alive && !this.splitScreen) {
       const p0 = this.players[0];
       if (p0.mouseAimActive) {
-        const ray = this._traceAimRay(p0, 15.0);
+        const ray = this._traceAimRay(p0, 18.0);
         this._lastAimRay = ray;
         const fx = Math.sin(p0.turretYaw), fz = Math.cos(p0.turretYaw);
         const locked = (p0.aimLag || 0) < 0.085;
-        const lineCol = ray.hitType === 'enemy' ? [1.0, 0.28, 0.28]
-          : ray.hitType === 'barrel' ? [1.0, 0.54, 0.12]
-          : locked ? [1.0, 0.86, 0.28] : [0.22, 0.92, 1.0];
-        const lineLen = Math.max(0.45, ray.dist - 0.55);
-        mat4.compose(m, p0.x + fx * (0.55 + lineLen * 0.5), 0.11, p0.z + fz * (0.55 + lineLen * 0.5), 0, p0.turretYaw, 0, ray.hitType === 'enemy' ? 0.075 : 0.055, 0.015, lineLen);
-        r.drawMesh('box', m, { color: lineCol, emissive: lineCol, alpha: locked ? 0.72 : 0.50, unlit: true, castShadow: false });
-        // Crisp ground contact ring where the barrel shot will actually land!
-        const rSize = ray.hitType === 'enemy' ? 0.62 + Math.sin(this.time * 12) * 0.07 : ray.hitType === 'barrel' ? 0.56 : 0.34;
-        mat4.compose(m, ray.x, 0.12, ray.z, 0, this.time * 2.4, 0, rSize, 0.05, rSize);
-        r.drawMesh('ring', m, { color: lineCol, emissive: lineCol, alpha: 0.92, unlit: true, castShadow: false });
-        // Subtle desired-cursor ring when turret is still slewing toward mouse
-        if (!locked) {
-          mat4.compose(m, p0.aimX, 0.09, p0.aimZ, 0, -this.time * 1.6, 0, 0.46, 0.04, 0.46);
-          r.drawMesh('ring', m, { color: [0.22, 0.92, 1.0], emissive: [0.15, 0.75, 0.9], alpha: 0.55, unlit: true, castShadow: false });
+        const ch = clamp((p0.laserCharge || 0) / 3.5, 0, 1);
+        const isCharging = ch > 0;
+        const onTarget = ray.hitType === 'enemy' || ray.hitType === 'barrel';
+
+        // Color communicates state diegetically:
+        // Tight Cyan = aligned | Tight Gold = enemy lined up | Pulsing Magenta -> Gold = laser charging!
+        const sightCol = isCharging
+          ? (ch >= 0.94 ? [1.0, 0.88, 0.25] : [0.95, 0.32, 1.0])
+          : onTarget
+            ? [1.0, 0.84, 0.22]
+            : [0.22, 0.92, 1.0];
+
+        // Optional Laser Sight Toggle (Settings -> Laser Sight)
+        if (this.laserSightEnabled || isCharging) {
+          const lineLen = Math.max(0.45, ray.dist - 0.55);
+          const lineW = isCharging ? (0.04 + ch * 0.06) : 0.032;
+          mat4.compose(m, p0.x + fx * (0.55 + lineLen * 0.5), 0.14, p0.z + fz * (0.55 + lineLen * 0.5), 0, p0.turretYaw, 0, lineW, 0.012, lineLen);
+          r.drawMesh('box', m, { color: sightCol, emissive: sightCol, alpha: isCharging ? (0.45 + ch * 0.45) : (onTarget ? 0.52 : 0.32), unlit: true, castShadow: false });
+        }
+
+        // Diegetic Ground Ring: tightness shows turret alignment & laser charge!
+        const baseR = isCharging
+          ? (0.95 - ch * 0.55 + Math.sin(this.time * 24) * 0.04)
+          : onTarget
+            ? (0.48 + Math.sin(this.time * 10) * 0.03)
+            : (locked ? 0.34 : 0.58);
+        mat4.compose(m, ray.x, 0.08, ray.z, 0, this.time * (isCharging ? 6.5 : 2.2), 0, baseR, 0.04, baseR);
+        r.drawMesh('ring', m, { color: sightCol, emissive: sightCol, alpha: (locked || onTarget || isCharging) ? 0.92 : 0.52, unlit: true, castShadow: false });
+
+        // Second inner tightening ring while charging Rail Laser
+        if (isCharging) {
+          const innerR = Math.max(0.18, 0.52 - ch * 0.32);
+          mat4.compose(m, ray.x, 0.10, ray.z, 0, -this.time * 9.0, 0, innerR, 0.04, innerR);
+          r.drawMesh('ring', m, { color: [1.0, 0.88, 0.3], emissive: [1.0, 0.8, 0.2], alpha: 0.85, unlit: true, castShadow: false });
         }
       } else if (this.camMode === 2) {
         const fx = Math.sin(p0.turretYaw), fz = Math.cos(p0.turretYaw);

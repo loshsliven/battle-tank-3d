@@ -4,10 +4,10 @@ import { createTextures } from './textures.js?v=14';
 import { Renderer3D } from './renderer.js?v=47';
 import { registerAllModels } from './models.js?v=47';
 import { preloadCC0Models } from './gltf.js?v=38';
-import { SoundEngine, SOUND_PACKS, SFX_CATEGORIES } from './audio.js?v=28';
-import { STAGES, POWERUP_DEFS, ENEMY_SPECS, WEAPONS } from './levels.js?v=49';
-import { BattleCityGame } from './game.js?v=49';
-import { KeybindManager, ACTIONS, GLOBAL_ACTIONS, formatKeyCode } from './keybinds.js?v=41';
+import { SoundEngine, SOUND_PACKS, SFX_CATEGORIES } from './audio.js?v=50';
+import { STAGES, POWERUP_DEFS, ENEMY_SPECS, WEAPONS } from './levels.js?v=50';
+import { BattleCityGame } from './game.js?v=50';
+import { KeybindManager, ACTIONS, GLOBAL_ACTIONS, formatKeyCode } from './keybinds.js?v=50';
 import { GarageManager, PAINT_JOBS, SPRAY_PATTERNS, TOPPERS, CHASSIS_KITS, TRACK_KITS, ARMOR_KITS, TURRET_KITS, BARREL_STYLES, UPGRADE_DEFS, BLINK_COST, MAX_BLINK_CHARGES } from './garage.js?v=45';
 import { getWeaponSvg } from './weaponIcons.js?v=39';
 import { MapEditor } from './editor.js?v=14';
@@ -666,37 +666,17 @@ class UIController {
     const cw = window.innerWidth || 1, ch = window.innerHeight || 1;
     if (svg) svg.setAttribute('viewBox', `0 0 ${cw} ${ch}`);
     const spread = 1 + (aim.recoil || 0) * 0.42;
-    // Minimal, non-obstructive tactical sight: tiny cursor dot + barrel-alignment ring (zero text clutter!)
+    // Diegetic Ground-Only Aiming: keep ZERO floating DOM text on enemies!
+    // Only show a tiny unobtrusive cursor dot; the 3D ground ring communicates alignment, lock & laser charge.
     if (cur) {
       cur.className = `aim-cursor minimal ${aim.state}`;
       cur.style.left = `${aim.cx}px`;
       cur.style.top = `${aim.cy}px`;
-      cur.style.transform = `translate(-50%, -50%) scale(${(1 + (aim.recoil || 0) * 0.25).toFixed(2)})`;
+      cur.style.transform = `translate(-50%, -50%)`;
     }
-    if (imp) {
-      const ch = aim.laserCharge || 0;
-      imp.className = `aim-impact minimal ${aim.state}${ch > 0 ? ' charging' : ''}`;
-      imp.style.left = `${aim.ix}px`;
-      imp.style.top = `${aim.iy}px`;
-      imp.style.borderColor = ch >= 0.92 ? '#ffd166' : (ch > 0 ? '#e879f9' : aim.tagColor);
-    }
-    if (tag) {
-      // Only show compact tag when charging Rail Laser (or enemy weakness hit) — never clutter empty space!
-      const ch = aim.laserCharge || 0;
-      if (ch > 0) {
-        const pct = Math.round(ch * 100);
-        tag.textContent = pct >= 95 ? '⚡ MAX 130' : `⚡ ${pct}%`;
-        tag.style.color = pct >= 95 ? '#ffd166' : '#e879f9';
-        tag.style.borderColor = pct >= 95 ? '#ffd166' : '#e879f9';
-        tag.style.display = 'inline-block';
-      } else {
-        tag.style.display = 'none';
-      }
-    }
-    if (line) {
-      // Keep slew line completely off so it never obstructs action
-      line.setAttribute('opacity', '0');
-    }
+    if (imp) imp.style.display = 'none';
+    if (tag) tag.style.display = 'none';
+    if (line) line.setAttribute('opacity', '0');
   }
 }
 
@@ -1202,6 +1182,9 @@ function boot() {
     document.getElementById('opt-arrows-solo').checked = keybinds.data.options.allowArrowsP1Solo;
     document.getElementById('opt-mouse-fire').checked = keybinds.data.options.mouseFire;
     document.getElementById('opt-mouse-aim').checked = !!keybinds.data.options.mouseAim;
+    const lsEl = document.getElementById('opt-laser-sight');
+    if (lsEl) lsEl.checked = !!keybinds.data.options.laserSight;
+    game.laserSightEnabled = !!keybinds.data.options.laserSight;
     document.getElementById('opt-rclick-mode').value = keybinds.data.options.rightClickMode || 'secondary';
   }
 
@@ -1413,6 +1396,10 @@ function boot() {
   document.getElementById('opt-mouse-aim').addEventListener('change', (e) => {
     keybinds.setOption('mouseAim', e.target.checked);
     input.useMouseAim = e.target.checked;
+  });
+  document.getElementById('opt-laser-sight')?.addEventListener('change', (e) => {
+    keybinds.setOption('laserSight', e.target.checked);
+    game.laserSightEnabled = !!e.target.checked;
   });
   document.getElementById('opt-rclick-mode').addEventListener('change', (e) => {
     keybinds.setOption('rightClickMode', e.target.value);

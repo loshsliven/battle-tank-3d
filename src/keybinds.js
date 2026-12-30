@@ -61,7 +61,8 @@ export const DEFAULT_BINDINGS = {
     allowArrowsP1Solo: true,
     mouseFire: true,
     rightClickMode: 'secondary', // 'secondary' | 'emp' | 'cycle' | 'off'
-    mouseAim: true // Smooth independent turret aiming with mouse (uses each tank's turret traverse speed!)
+    mouseAim: true, // Smooth independent turret aiming with mouse (uses each tank's turret traverse speed!)
+    laserSight: false // Optional subtle 3D barrel trace line for precision sniping
   }
 };
 

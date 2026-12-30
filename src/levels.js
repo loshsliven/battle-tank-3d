@@ -23,7 +23,7 @@ export const POWERUP_DEFS = {
 
 export const WEAPONS = [
   { id: 'spread',  slot: 1, name: 'SCATTER',  icon: '🔱', color: '#fb923c', maxAmmo: 10, regenSec: 3.4,  cd: 0.42, dmgLabel: '10×3',   trait: '2× RICOCHET',      desc: '3-pellet ricochet volley (10 dmg each, bounces twice around corners!)' },
-  { id: 'laser',   slot: 2, name: 'LASER',    icon: '⚡', color: '#e879f9', maxAmmo: 3,  regenSec: 16.0, cd: 0.68, dmgLabel: '14→130', trait: '3.5s HOLD CHARGE', desc: 'HOLD fire up to 3.5s for 130 DMG piercing rail beam! Uncharged tap deals only 14 dmg.' },
+  { id: 'laser',   slot: 2, name: 'LASER',    icon: '⚡', color: '#e879f9', maxAmmo: 3,  regenSec: 16.0, cd: 0.68, dmgLabel: '14→165', trait: '3.5s MAX CHARGE',  desc: 'HIGHEST DMG (165)! HOLD fire for 3.5s for a cinematic piercing rail blast! Uncharged tap deals only 14 dmg.' },
   { id: 'missile', slot: 3, name: 'ROCKETS',  icon: '🚀', color: '#f87171', maxAmmo: 6,  regenSec: 4.8,  cd: 0.55, dmgLabel: '20×2',   trait: 'AUTO-TRACK',       desc: 'Twin homing rockets (20 dmg each — locks onto fast Interceptors & Convoys!)' },
   { id: 'mortar',  slot: 4, name: 'MORTAR',   icon: '💣', color: '#facc15', maxAmmo: 4,  regenSec: 6.5,  cd: 0.85, dmgLabel: '115 AoE',trait: 'HEAVY SIEGE',      desc: 'SKILL SIEGE (115 center / 75 splash)! Slow arcing lob — craters & shatters walls!' },
   { id: 'flame',   slot: 5, name: 'FLAME',    icon: '🔥', color: '#ff6b35', maxAmmo: 14, regenSec: 1.8,  cd: 0.18, dmgLabel: '7/hit',  trait: 'BURN + MELT',      desc: 'Close-range napalm cone — burns forests, melts ice & primes Thermal Shock!' },
