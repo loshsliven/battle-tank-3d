@@ -5,13 +5,13 @@ import { Renderer3D } from './renderer.js?v=47';
 import { registerAllModels } from './models.js?v=47';
 import { preloadCC0Models } from './gltf.js?v=38';
 import { SoundEngine, SOUND_PACKS, SFX_CATEGORIES } from './audio.js?v=50';
-import { STAGES, POWERUP_DEFS, ENEMY_SPECS, WEAPONS } from './levels.js?v=51';
-import { BattleCityGame } from './game.js?v=53';
+import { STAGES, POWERUP_DEFS, ENEMY_SPECS, WEAPONS, DEATHMATCH_MAPS } from './levels.js?v=51';
+import { BattleCityGame } from './game.js?v=57';
 import { KeybindManager, ACTIONS, GLOBAL_ACTIONS, formatKeyCode } from './keybinds.js?v=50';
 import { GarageManager, PAINT_JOBS, SPRAY_PATTERNS, TOPPERS, CHASSIS_KITS, TRACK_KITS, ARMOR_KITS, TURRET_KITS, BARREL_STYLES, UPGRADE_DEFS, BLINK_COST, MAX_BLINK_CHARGES } from './garage.js?v=45';
 import { getWeaponSvg } from './weaponIcons.js?v=39';
 import { CAMPAIGN_MISSIONS, ProgressManager, formatTime } from './campaign.js?v=14';
-import { NetworkAdapter } from './net.js?v=51';
+import { NetworkAdapter, PLAYER_COLORS, TANK_STYLES } from './net.js?v=57';
 import { CHARACTERS, getPortraitSvg } from './characters.js?v=14';
 
 class InputManager {
@@ -557,10 +557,15 @@ class UIController {
       this.el.bossWrap.classList.add('hidden');
     }
 
-    // Live Chaos Deathmatch Mini-Scoreboard Strip
+    // Live Chaos Deathmatch Mini-Scoreboard Strip (replaces Stage pill & hides HQ/Radio for clean screen!)
     const dmBar = document.getElementById('dm-live-bar');
+    const isDm = game.gameMode === 'deathmatch' && game.mode === 'playing';
+    const stagePill = document.querySelector('.hud-stage-pill');
+    if (stagePill) stagePill.classList.toggle('hidden', isDm);
+    if (this.el.hqStatus) this.el.hqStatus.classList.toggle('hidden', isDm);
+    const radioEl = document.getElementById('radio-intercom');
+    if (radioEl && isDm) radioEl.classList.add('hidden');
     if (dmBar) {
-      const isDm = game.gameMode === 'deathmatch' && game.mode === 'playing';
       dmBar.classList.toggle('hidden', !isDm);
       if (isDm) {
         const tEl = document.getElementById('dm-timer');
@@ -572,11 +577,10 @@ class UIController {
         const topScore = sorted[0]?.dmScore || 0;
         const pillsEl = document.getElementById('dm-pills');
         if (pillsEl) {
-          const cols = ['#ffd166', '#38e8ff', '#4ade80', '#f472b6'];
-          pillsEl.innerHTML = game.players.map((pl, idx) => {
+          pillsEl.innerHTML = game.players.map((pl) => {
             const isLead = topScore > 0 && (pl.dmScore || 0) === topScore;
             const bty = (pl.streak || 0) >= 3 ? '👑' : '';
-            return `<span class="dm-pill${isLead ? ' leader' : ''}" style="border-color:${cols[idx % 4]}">${bty}${pl.name}: ${pl.dmScore || 0}</span>`;
+            return `<span class="dm-pill${isLead ? ' leader' : ''}" style="border-color:${pl.colorHex || '#ffd166'}">${bty}${pl.name}: ${pl.dmScore || 0}</span>`;
           }).join('');
         }
         const evEl = document.getElementById('dm-event-pill');
@@ -807,35 +811,134 @@ function boot() {
   window.addEventListener('gamepaddisconnected', syncPadBadge);
   syncPadBadge();
 
-  // ===== Online Co-op Lobby (Cloudflare Durable Object WebSocket Relay + Shared Hangar + Ready Check!) =====
+  // ===== Unified 1–4P Online Matchmaking Lobby (Host/Join -> Waiting Room -> Tank, Exclusive Color, Map & Ready!) =====
   const onlineOverlay = document.getElementById('online-overlay');
   const netStatusEl = document.getElementById('net-status');
-  const netPeersEl = document.getElementById('net-peers');
-  const hostCodeWrap = document.getElementById('net-host-code-wrap');
   const hostCodeEl = document.getElementById('net-host-code');
   const netStartBtn = document.getElementById('btn-net-start');
+  const lobbyStepEntry = document.getElementById('lobby-step-entry');
+  const lobbyStepRoom = document.getElementById('lobby-step-room');
+  const lobbyNameInput = document.getElementById('net-player-name');
+  const lobbyMapSelect = document.getElementById('net-map-select');
+  const lobbyHostCtrls = document.getElementById('lobby-host-controls');
+  const lobbyGuestMap = document.getElementById('lobby-guest-map');
+  const lobbyRosterList = document.getElementById('lobby-roster-list');
+  const lobbyCountEl = document.getElementById('lobby-count');
+  const lobbyTankPicker = document.getElementById('lobby-tank-picker');
+  const lobbyColorPicker = document.getElementById('lobby-color-picker');
+  const lobbyReadyBtn = document.getElementById('btn-lobby-ready');
   const coopBar = document.getElementById('coop-presence-bar');
-  const coopP1Status = document.getElementById('coop-p1-status');
-  const coopP2Status = document.getElementById('coop-p2-status');
   const coopReadyBtn = document.getElementById('btn-coop-ready');
 
-  net.onStatusChange = (text, role, code, peers) => {
-    netStatusEl.textContent = text;
-    netPeersEl.textContent = peers.length ? `SQUAD (${peers.length}/2): ${peers.join(' · ')}` : '';
-    hostCodeWrap.classList.toggle('hidden', role !== 'host');
-    netStartBtn.classList.toggle('hidden', role !== 'host' || peers.length < 2);
-    if (role === 'host') hostCodeEl.textContent = code;
+  if (lobbyNameInput) lobbyNameInput.value = net.localName || 'PLAYER 1';
+  let lobbyMode = 'deathmatch';
+
+  function populateMapSelect(mode, curIdx = 0) {
+    if (!lobbyMapSelect) return;
+    if (mode === 'deathmatch') {
+      lobbyMapSelect.innerHTML = DEATHMATCH_MAPS.map((m, i) => `<option value="${i}">${m.name} (${m.theme.toUpperCase()})</option>`).join('');
+    } else {
+      lobbyMapSelect.innerHTML = STAGES.map((s, i) => `<option value="${i}">OP-${String(i + 1).padStart(2, '0')} · ${s.shapeName} (${s.theme.toUpperCase()})</option>`).join('');
+    }
+    lobbyMapSelect.value = String(curIdx || 0);
+  }
+
+  function renderLobbyRoom(pr) {
+    const inRoom = !!(pr && pr.inLobby);
+    lobbyStepEntry?.classList.toggle('hidden', inRoom);
+    lobbyStepRoom?.classList.toggle('hidden', !inRoom);
+    if (!inRoom) return;
+
+    if (hostCodeEl) hostCodeEl.textContent = pr.code || '----';
+    const isHost = pr.role === 'host';
+    lobbyHostCtrls?.classList.toggle('hidden', !isHost);
+    lobbyGuestMap?.classList.toggle('hidden', isHost);
+    const mapIdx = pr.mode === 'deathmatch' ? (pr.dmMapIdx || 0) : (pr.stageIdx || 0);
+    if (isHost) {
+      populateMapSelect(pr.mode, mapIdx);
+    } else if (lobbyGuestMap) {
+      const mName = pr.mode === 'deathmatch'
+        ? (DEATHMATCH_MAPS[mapIdx % DEATHMATCH_MAPS.length]?.name || 'ARENA')
+        : `OP-${String(mapIdx + 1).padStart(2, '0')} · ${STAGES[mapIdx % STAGES.length]?.shapeName || ''}`;
+      lobbyGuestMap.textContent = `${pr.mode === 'deathmatch' ? '🔥 DEATHMATCH' : '🛡 CO-OP'} · ${mName}`;
+    }
+
+    const roster = pr.roster || [];
+    if (lobbyCountEl) lobbyCountEl.textContent = String(roster.length);
+    if (lobbyRosterList) {
+      lobbyRosterList.innerHTML = roster.map(m => {
+        const col = PLAYER_COLORS.find(c => c.id === m.color) || PLAYER_COLORS[0];
+        const tk = TANK_STYLES.find(t => t.id === m.tank) || TANK_STYLES[0];
+        return `
+          <div class="lobby-roster-row">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="lobby-color-dot" style="background:${col.hex}"></span>
+              <span>${m.name}${m.slot === 0 ? ' (HOST)' : ''}</span>
+              <span style="font-size:10px;color:#94a3b8;">· ${tk.name}</span>
+            </div>
+            <span class="coop-rdy ${m.ready ? 'on' : ''}">${m.ready ? '✓ READY' : 'WAITING'}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Cosmetic Tank Picker
+    if (lobbyTankPicker) {
+      lobbyTankPicker.innerHTML = TANK_STYLES.map(t => `
+        <button type="button" class="fb-tag-chip${net.localTank === t.id ? ' on' : ''}" data-ltank="${t.id}" title="${t.desc}">${t.name}</button>
+      `).join('');
+      lobbyTankPicker.querySelectorAll('[data-ltank]').forEach(b => {
+        b.onclick = () => net.setLocalProfile({ tank: b.dataset.ltank });
+      });
+    }
+
+    // Exclusive Color Picker (taken colors locked for other players!)
+    const taken = net.getTakenColors(net.slotId);
+    if (lobbyColorPicker) {
+      lobbyColorPicker.innerHTML = PLAYER_COLORS.map(c => {
+        const isMine = net.localColor === c.id;
+        const isTaken = taken.has(c.id);
+        return `<button type="button" class="lobby-swatch${isMine ? ' active' : ''}" data-lcol="${c.id}" style="background:${c.hex}" ${isTaken ? 'disabled title="Taken by another player"' : `title="${c.name}"`}>${isTaken ? '🔒' : ''}</button>`;
+      }).join('');
+      lobbyColorPicker.querySelectorAll('[data-lcol]').forEach(b => {
+        b.onclick = () => { if (!b.disabled) net.setLocalProfile({ color: b.dataset.lcol }); };
+      });
+    }
+
+    if (lobbyReadyBtn) {
+      lobbyReadyBtn.textContent = pr.localReady ? '✓ READY (CLICK TO CANCEL)' : '✓ PRESS READY';
+      lobbyReadyBtn.classList.toggle('is-ready', !!pr.localReady);
+    }
+    if (netStartBtn) {
+      netStartBtn.classList.toggle('hidden', !isHost);
+      netStartBtn.disabled = !pr.allReady;
+      netStartBtn.textContent = pr.allReady ? '▶ START MATCH' : 'WAITING FOR ALL READY...';
+    }
+  }
+
+  function openMatchmakingLobby(defaultMode = 'deathmatch') {
+    lobbyMode = defaultMode === 'campaign' ? 'campaign' : 'deathmatch';
+    document.querySelectorAll('[data-netmode]').forEach(b => b.classList.toggle('active', b.dataset.netmode === lobbyMode));
+    const titleEl = document.getElementById('lobby-title');
+    if (titleEl) titleEl.textContent = lobbyMode === 'deathmatch' ? 'CHAOS DEATHMATCH LOBBY' : 'ONLINE 1–4P LOBBY';
+    ui.el.title.classList.add('hidden');
+    onlineOverlay.classList.remove('hidden');
+    renderLobbyRoom({ inLobby: net.isInLobby(), role: net.role, code: net.lobbyCode, mode: net.matchMode, stageIdx: net.stageIdx, dmMapIdx: net.dmMapIdx, roster: Object.values(net.roster), localReady: net.localReady, allReady: net.allReady() });
+  }
+
+  net.onStatusChange = (text) => {
+    if (netStatusEl) netStatusEl.textContent = text;
   };
   net.onPresenceChange = (pr) => {
+    renderLobbyRoom(pr);
     if (!coopBar) return;
-    const show = pr.online && game.mode !== 'playing';
+    const show = pr.online && game.mode !== 'playing' && onlineOverlay.classList.contains('hidden');
     coopBar.classList.toggle('hidden', !show);
     if (!pr.online) return;
-    const list = pr.roster || [];
     const statusListEl = coopBar.querySelector('.coop-status-list');
     if (statusListEl) {
-      statusListEl.innerHTML = list.map(m =>
-        `<div class="coop-peer-line"><strong>${m.label}</strong> · ${m.activity || 'In Lobby'} <span class="coop-rdy ${m.ready ? 'on' : ''}">${m.ready ? '✓ READY' : 'PREPARING'}</span></div>`
+      statusListEl.innerHTML = (pr.roster || []).map(m =>
+        `<div class="coop-peer-line"><strong>${m.name}</strong> · ${m.activity || 'In Lobby'} <span class="coop-rdy ${m.ready ? 'on' : ''}">${m.ready ? '✓ READY' : 'PREPARING'}</span></div>`
       ).join('');
     }
     if (coopReadyBtn) {
@@ -843,51 +946,65 @@ function boot() {
       coopReadyBtn.classList.toggle('is-ready', !!pr.localReady);
     }
   };
-  net.onBothReady = (stageIdx, mode) => {
-    if (net.role === 'host') {
-      const m = mode || net.matchMode || 'campaign';
-      const targetStage = (m === 'campaign' && game.mode === 'clear') ? (game.stageIndex + 1) % STAGES.length : (stageIdx || selectedStage);
-      net.startMatch(targetStage, m);
-    }
-  };
-  net.onStartMatch = (stageIdx, mode, numP = 2) => {
+  net.onStartMatch = (stageIdx, mode, rosterList, dmMapIdx = 0) => {
     onlineOverlay.classList.add('hidden');
     document.getElementById('garage-overlay')?.classList.add('hidden');
     document.getElementById('scoreboard-overlay')?.classList.add('hidden');
     game.hangarActive = false;
     coopBar?.classList.add('hidden');
     game.splitScreen = false;
-    game.startGame(Math.max(1, Math.min(4, numP || net.playerCount || 2)), stageIdx, mode || 'campaign');
+    const count = Array.isArray(rosterList) && rosterList.length ? rosterList.length : net.playerCount;
+    game.startGame(count, stageIdx, mode || 'deathmatch', { roster: rosterList, localSlot: net.slotId, dmMapIdx });
   };
   net.onSnapshot = (snap) => {
     if (net.role === 'client') {
       game.applySnapshot(snap);
-      if (snap && snap.mode === 'clear') {
-        net.sendActivity('Victory Debrief');
-      }
+      if (snap && snap.mode === 'clear') net.sendActivity('Victory Debrief');
     }
   };
-  document.getElementById('btn-online-close').addEventListener('click', () => {
+  document.getElementById('btn-online-close')?.addEventListener('click', () => {
     onlineOverlay.classList.add('hidden');
     ui.setScreen('title');
   });
-  let lobbyMode = 'campaign';
   document.querySelectorAll('[data-netmode]').forEach(btn => {
     btn.addEventListener('click', () => {
       lobbyMode = btn.dataset.netmode === 'deathmatch' ? 'deathmatch' : 'campaign';
       document.querySelectorAll('[data-netmode]').forEach(b => b.classList.toggle('active', b === btn));
-      net.setMatchMode(lobbyMode);
+      net.setMatchConfig(lobbyMode);
     });
   });
-  document.getElementById('btn-net-host').addEventListener('click', () => {
-    audio.unlock();
-    audio.playMenuConfirm();
-    net.createLobby(selectedStage, lobbyMode);
+  document.getElementById('btn-net-host')?.addEventListener('click', () => {
+    audio.unlock(); audio.playMenuConfirm();
+    const nm = (lobbyNameInput?.value || '').trim() || 'HOST';
+    net.setLocalProfile({ name: nm });
+    net.createLobby(lobbyMode, 0, nm);
   });
-  document.getElementById('btn-net-join').addEventListener('click', () => {
-    audio.unlock();
-    audio.playMenuConfirm();
-    net.joinLobby(document.getElementById('net-join-input').value);
+  document.getElementById('btn-net-solo-dm')?.addEventListener('click', () => {
+    audio.unlock(); audio.playMenuConfirm();
+    const nm = (lobbyNameInput?.value || '').trim() || 'P1';
+    net.setLocalProfile({ name: nm });
+    onlineOverlay.classList.add('hidden');
+    game.splitScreen = false;
+    game.startGame(1, 0, 'deathmatch', { roster: [{ slot: 0, name: nm, color: net.localColor, tank: net.localTank }], localSlot: 0 });
+  });
+  document.getElementById('btn-net-join')?.addEventListener('click', () => {
+    audio.unlock(); audio.playMenuConfirm();
+    const nm = (lobbyNameInput?.value || '').trim() || 'PLAYER';
+    net.setLocalProfile({ name: nm });
+    net.joinLobby(document.getElementById('net-join-input').value, nm);
+  });
+  document.getElementById('btn-net-copy')?.addEventListener('click', () => {
+    if (net.lobbyCode && navigator.clipboard) {
+      navigator.clipboard.writeText(net.lobbyCode).catch(() => {});
+      if (netStatusEl) netStatusEl.textContent = `Copied room code "${net.lobbyCode}" to clipboard!`;
+    }
+  });
+  lobbyMapSelect?.addEventListener('change', (e) => {
+    net.setMatchConfig(net.matchMode, Number(e.target.value) || 0);
+  });
+  document.getElementById('btn-net-leave')?.addEventListener('click', () => {
+    net.leave();
+    renderLobbyRoom({ inLobby: false });
   });
   document.getElementById('btn-net-hangar')?.addEventListener('click', () => {
     audio.unlock();
@@ -895,16 +1012,17 @@ function boot() {
     openGarage('title');
     net.sendActivity('In Hangar · Customizing');
   });
-  netStartBtn.addEventListener('click', () => {
-    audio.unlock();
-    audio.playMenuConfirm();
-    net.startMatch(selectedStage, lobbyMode);
+  lobbyReadyBtn?.addEventListener('click', () => {
+    audio.unlock(); audio.playMenuConfirm();
+    net.setReady(!net.localReady);
+  });
+  netStartBtn?.addEventListener('click', () => {
+    audio.unlock(); audio.playMenuConfirm();
+    net.startMatch();
   });
   coopReadyBtn?.addEventListener('click', () => {
-    audio.unlock();
-    audio.playMenuConfirm();
-    const nextIdx = game.mode === 'clear' ? (game.stageIndex + 1) % STAGES.length : selectedStage;
-    net.setReady(!net.localReady, nextIdx);
+    audio.unlock(); audio.playMenuConfirm();
+    net.setReady(!net.localReady);
   });
 
   // Full Scoreboard Overlay Buttons (Rematch / Hangar / Title) + Hold TAB in-match to peek!
@@ -1629,14 +1747,12 @@ function boot() {
       game.splitScreen = false;
       game.startGame(1, selectedStage, 'survival');
     } else if (action === 'deathmatch') {
-      game.splitScreen = false;
-      game.startGame(1, 0, 'deathmatch');
+      openMatchmakingLobby('deathmatch');
     } else if (action === '1p') {
       game.splitScreen = false;
       game.startGame(1, selectedStage, 'campaign');
     } else if (action === 'online') {
-      ui.el.title.classList.add('hidden');
-      onlineOverlay.classList.remove('hidden');
+      openMatchmakingLobby('campaign');
     } else if (action === 'garage') openGarage('title');
     else if (action === 'view') {
       game.cycleCamera();
@@ -1824,7 +1940,14 @@ function boot() {
     try {
       if (!document.fullscreenElement) {
         await document.documentElement.requestFullscreen();
+        // Lock Escape key in Chromium so Escape opens Pause/Exit menu instead of leaving Fullscreen!
+        if (navigator.keyboard && navigator.keyboard.lock) {
+          navigator.keyboard.lock(['Escape']).catch(() => {});
+        }
       } else {
+        if (navigator.keyboard && navigator.keyboard.unlock) {
+          try { navigator.keyboard.unlock(); } catch {}
+        }
         await document.exitFullscreen();
       }
     } catch {}

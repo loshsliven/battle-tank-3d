@@ -1,22 +1,44 @@
-// Host-Authoritative 1–4 Player Online Network Adapter (Cloudflare Durable Object WebSocket Relay!)
-// Supports: 1–4P Co-op Campaign & 1–4P Chaos Deathmatch, Live Shared Hangar Status, and All-Ready Check!
+// Host-Authoritative 1–4 Player Online Matchmaking Adapter (Cloudflare Durable Object WebSocket Relay!)
+// Supports: Player Names, Cosmetic Tank Styles, Exclusive Color Locking, Host Map/Mode Picker, & All-Ready Gate!
 
 const RELAY_WS_BASE = 'wss://battle-tank-coop.loshkotel.workers.dev/room/';
+
+export const PLAYER_COLORS = [
+  { id: 'gold',    name: 'GOLD',    hex: '#ffd166', rgb: [1.0, 0.80, 0.22], trim: [0.85, 0.56, 0.08] },
+  { id: 'cyan',    name: 'CYAN',    hex: '#38e8ff', rgb: [0.22, 0.88, 0.96], trim: [0.06, 0.55, 0.78] },
+  { id: 'emerald', name: 'EMERALD', hex: '#4ade80', rgb: [0.28, 0.92, 0.48], trim: [0.10, 0.62, 0.28] },
+  { id: 'magenta', name: 'MAGENTA', hex: '#f472b6', rgb: [0.95, 0.36, 0.86], trim: [0.68, 0.14, 0.60] },
+  { id: 'orange',  name: 'ORANGE',  hex: '#fb923c', rgb: [0.98, 0.56, 0.18], trim: [0.76, 0.34, 0.06] },
+  { id: 'cobalt',  name: 'COBALT',  hex: '#60a5fa', rgb: [0.32, 0.62, 1.0],  trim: [0.14, 0.36, 0.82] },
+  { id: 'crimson', name: 'CRIMSON', hex: '#f87171', rgb: [0.95, 0.28, 0.32], trim: [0.68, 0.12, 0.16] },
+  { id: 'lime',    name: 'LIME',    hex: '#a3e635', rgb: [0.64, 0.90, 0.20], trim: [0.42, 0.65, 0.08] }
+];
+
+export const TANK_STYLES = [
+  { id: 'std',     name: 'Vanguard',   hull: 'tankHull',      desc: 'Classic balanced armored silhouette' },
+  { id: 'fast',    name: 'Interceptor',hull: 'tankHullFast',  desc: 'Sleek aero wedge chassis' },
+  { id: 'heavy',   name: 'Juggernaut', hull: 'tankHullHeavy', desc: 'Wide heavy brawler chassis' },
+  { id: 'royal',   name: 'Sovereign',  hull: 'tankHullRoyal', desc: 'Over-budget gilded fortress chassis' }
+];
 
 const EMPTY_INPUT = () => ({ x: 0, z: 0, fire: false, alt: false, dash: false, emp: false, parry: false, blink: false, power: false, cycle: false });
 
 export class NetworkAdapter {
   constructor() {
     this.role = 'offline'; // 'offline' | 'host' | 'client'
-    this.slotId = 0; // 0 = HOST, 1..3 = GUESTS
+    this.slotId = 0;
     this.lobbyCode = '';
     this.ws = null;
     this.channel = null;
     this.stageIdx = 0;
-    this.matchMode = 'campaign'; // 'campaign' | 'deathmatch'
-    this.roster = {}; // slotId -> { slot, label, activity, ready }
+    this.dmMapIdx = 0;
+    this.matchMode = 'deathmatch'; // 'campaign' | 'deathmatch'
+    this.localName = localStorage.getItem('db3d_player_name') || 'PLAYER 1';
+    this.localColor = PLAYER_COLORS[0].id;
+    this.localTank = TANK_STYLES[0].id;
+    this.roster = {}; // slotId -> { slot, name, color, tank, activity, ready }
     this.remoteInputs = { 1: EMPTY_INPUT(), 2: EMPTY_INPUT(), 3: EMPTY_INPUT() };
-    this.remoteInput = this.remoteInputs[1]; // legacy alias for P2
+    this.remoteInput = this.remoteInputs[1];
     this.localActivity = 'In Lobby';
     this.localReady = false;
     this.lastSnapshot = null;
@@ -24,13 +46,10 @@ export class NetworkAdapter {
     this.onStartMatch = null;
     this.onSnapshot = null;
     this.onPresenceChange = null;
-    this.onBothReady = null;
   }
 
   get peers() {
-    return Object.values(this.roster)
-      .sort((a, b) => a.slot - b.slot)
-      .map(p => p.label);
+    return Object.values(this.roster).sort((a, b) => a.slot - b.slot).map(p => p.name);
   }
 
   get playerCount() {
@@ -41,6 +60,32 @@ export class NetworkAdapter {
     return (this.role === 'host' || this.role === 'client') && this.playerCount >= 2;
   }
 
+  isInLobby() {
+    return this.role === 'host' || this.role === 'client';
+  }
+
+  allReady() {
+    const members = Object.values(this.roster);
+    return members.length >= 1 && members.every(m => m.ready);
+  }
+
+  getTakenColors(exceptSlot = null) {
+    const set = new Set();
+    for (const m of Object.values(this.roster)) {
+      if (m.slot !== exceptSlot && m.color) set.add(m.color);
+    }
+    return set;
+  }
+
+  _pickFreeColor(preferred = null) {
+    const taken = this.getTakenColors(this.slotId);
+    if (preferred && !taken.has(preferred)) return preferred;
+    for (const c of PLAYER_COLORS) {
+      if (!taken.has(c.id)) return c.id;
+    }
+    return PLAYER_COLORS[0].id;
+  }
+
   _genCode() {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     let s = '';
@@ -48,65 +93,99 @@ export class NetworkAdapter {
     return s;
   }
 
-  setMatchMode(mode) {
-    this.matchMode = mode === 'deathmatch' ? 'deathmatch' : 'campaign';
-    if (this.role === 'host') {
-      this._send({ type: 'mode', mode: this.matchMode });
+  setLocalProfile({ name, color, tank } = {}) {
+    if (typeof name === 'string') {
+      const clean = name.trim().slice(0, 18) || `P${this.slotId + 1}`;
+      this.localName = clean;
+      try { localStorage.setItem('db3d_player_name', clean); } catch {}
+    }
+    if (color) {
+      const taken = this.getTakenColors(this.slotId);
+      if (!taken.has(color)) this.localColor = color;
+    }
+    if (tank) this.localTank = tank;
+    if (this.roster[this.slotId]) {
+      this.roster[this.slotId].name = this.localName;
+      this.roster[this.slotId].color = this.localColor;
+      this.roster[this.slotId].tank = this.localTank;
+    }
+    if (this.role !== 'offline') {
+      this._send({ type: 'profile', slot: this.slotId, name: this.localName, color: this.localColor, tank: this.localTank });
+      if (this.role === 'host') this._broadcastRoster();
       this._emitPresence();
     }
   }
 
-  createLobby(stageIdx = 0, mode = 'campaign') {
+  setMatchConfig(mode, mapIdx) {
+    if (mode) this.matchMode = mode === 'deathmatch' ? 'deathmatch' : 'campaign';
+    if (typeof mapIdx === 'number') {
+      if (this.matchMode === 'deathmatch') this.dmMapIdx = mapIdx;
+      else this.stageIdx = mapIdx;
+    }
+    if (this.role === 'host') {
+      this._broadcastRoster();
+      this._emitPresence();
+    }
+  }
+
+  createLobby(mode = 'deathmatch', mapIdx = 0, name = null) {
     this.leave();
     this.role = 'host';
     this.slotId = 0;
     this.lobbyCode = this._genCode();
-    this.stageIdx = stageIdx;
     this.matchMode = mode === 'deathmatch' ? 'deathmatch' : 'campaign';
+    if (this.matchMode === 'deathmatch') this.dmMapIdx = mapIdx;
+    else this.stageIdx = mapIdx;
+    if (name) this.localName = name.trim().slice(0, 18) || 'HOST';
+    this.localColor = PLAYER_COLORS[0].id;
     this.localActivity = 'In Lobby';
     this.localReady = false;
     this.roster = {
-      0: { slot: 0, label: 'P1 (HOST)', activity: 'In Lobby', ready: false }
+      0: { slot: 0, name: this.localName, color: this.localColor, tank: this.localTank, activity: 'In Lobby', ready: false }
     };
     this._openSocket(this.lobbyCode);
-    this._emitStatus(`Lobby ${this.lobbyCode} open (1/4) — share code with up to 3 friends!`);
+    this._emitStatus(`Room ${this.lobbyCode} created! Share the code so players can join.`);
     this._emitPresence();
     return this.lobbyCode;
   }
 
-  joinLobby(code) {
+  joinLobby(code, name = null) {
     const clean = String(code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
     if (!clean) return false;
     this.leave();
     this.role = 'client';
     this.slotId = 1;
     this.lobbyCode = clean;
+    if (name) this.localName = name.trim().slice(0, 18) || 'PLAYER';
     this.localActivity = 'In Lobby';
     this.localReady = false;
-    this.roster = {
-      0: { slot: 0, label: 'P1 (HOST)', activity: 'Connecting...', ready: false }
-    };
+    this.roster = {};
     this._openSocket(clean, () => {
-      this._send({ type: 'join' });
+      this._send({ type: 'join', name: this.localName, color: this.localColor, tank: this.localTank });
     });
-    this._emitStatus(`Connecting to Lobby ${clean}...`);
+    this._emitStatus(`Connecting to Room ${clean}...`);
     this._emitPresence();
     return true;
   }
 
-  startMatch(stageIdx = 0, mode = null) {
+  startMatch() {
     if (this.role !== 'host') return;
-    this.stageIdx = stageIdx;
-    const finalMode = mode || this.matchMode || 'campaign';
-    this.matchMode = finalMode;
+    if (!this.allReady()) {
+      this._emitStatus('Waiting for all players to press READY!');
+      return;
+    }
     this.localReady = false;
     for (const p of Object.values(this.roster)) p.ready = false;
-    this.localActivity = finalMode === 'deathmatch' ? 'In Chaos Deathmatch' : `In OP-${String(stageIdx + 1).padStart(2, '0')}`;
-    if (this.roster[0]) this.roster[0].activity = this.localActivity;
-    const count = this.playerCount;
-    this._send({ type: 'start', stageIdx, mode: finalMode, numPlayers: count, roster: this.roster });
+    const rosterList = Object.values(this.roster).sort((a, b) => a.slot - b.slot);
+    this._send({
+      type: 'start',
+      stageIdx: this.stageIdx,
+      dmMapIdx: this.dmMapIdx,
+      mode: this.matchMode,
+      roster: rosterList
+    });
     this._emitPresence();
-    if (this.onStartMatch) this.onStartMatch(stageIdx, finalMode, count);
+    if (this.onStartMatch) this.onStartMatch(this.stageIdx, this.matchMode, rosterList, this.dmMapIdx);
   }
 
   sendActivity(text) {
@@ -114,18 +193,18 @@ export class NetworkAdapter {
     if (this.roster[this.slotId]) this.roster[this.slotId].activity = text;
     if (this.role !== 'offline') {
       this._send({ type: 'activity', slot: this.slotId, text });
+      if (this.role === 'host') this._broadcastRoster();
       this._emitPresence();
     }
   }
 
-  setReady(ready, nextStageIdx = null) {
+  setReady(ready) {
     if (this.role === 'offline') return;
     this.localReady = !!ready;
-    if (typeof nextStageIdx === 'number') this.stageIdx = nextStageIdx;
     if (this.roster[this.slotId]) this.roster[this.slotId].ready = this.localReady;
-    this._send({ type: 'ready', slot: this.slotId, ready: this.localReady, stageIdx: this.stageIdx });
+    this._send({ type: 'ready', slot: this.slotId, ready: this.localReady });
+    if (this.role === 'host') this._broadcastRoster();
     this._emitPresence();
-    this._checkAllReady();
   }
 
   leave() {
@@ -158,27 +237,34 @@ export class NetworkAdapter {
     this._send({ type: 'snapshot', data: snapshot });
   }
 
+  _broadcastRoster() {
+    if (this.role !== 'host') return;
+    this._send({
+      type: 'roster_sync',
+      roster: this.roster,
+      stageIdx: this.stageIdx,
+      dmMapIdx: this.dmMapIdx,
+      mode: this.matchMode
+    });
+  }
+
   _openSocket(code, onOpenCb = null) {
     try {
       const ws = new WebSocket(`${RELAY_WS_BASE}${encodeURIComponent(code)}`);
       this.ws = ws;
       ws.onopen = () => {
         if (this.role === 'host') {
-          this._emitStatus(`4P Relay Online · Lobby ${code} open (1/4) — waiting for squad`);
+          this._emitStatus(`Room ${code} LIVE · Waiting for players to join & ready up`);
         } else {
-          this._emitStatus(`Connected to 4P Relay · Joining Lobby ${code}...`);
+          this._emitStatus(`Connected to Room ${code} · Syncing lobby...`);
         }
         if (onOpenCb) onOpenCb();
       };
       ws.onmessage = (ev) => {
         try { this._handleMessage(JSON.parse(ev.data)); } catch {}
       };
-      ws.onerror = () => {
-        this._emitStatus('Relay connection error — check internet or try again.');
-      };
-      ws.onclose = () => {
-        if (this.ws === ws) this.ws = null;
-      };
+      ws.onerror = () => this._emitStatus('Relay connection error — check internet or try again.');
+      ws.onclose = () => { if (this.ws === ws) this.ws = null; };
     } catch {
       if (typeof BroadcastChannel !== 'undefined') {
         this.channel = new BroadcastChannel(`defense_budget_lobby_${code}`);
@@ -196,48 +282,16 @@ export class NetworkAdapter {
     }
   }
 
-  _checkAllReady() {
-    const members = Object.values(this.roster);
-    if (members.length >= 2 && members.every(m => m.ready)) {
-      if (this.onBothReady) this.onBothReady(this.stageIdx, this.matchMode);
-    }
-  }
-
   _handleMessage(msg) {
     if (!msg || !msg.type) return;
     if (msg.type === 'full') {
-      this._emitStatus(`Lobby ${this.lobbyCode} is full (4/4 players).`);
+      this._emitStatus(`Room ${this.lobbyCode} is full (4/4).`);
       return;
     }
     if (msg.type === 'slot') {
       this.slotId = msg.slot || 0;
-      const lbl = this.slotId === 0 ? 'P1 (HOST)' : `P${this.slotId + 1}`;
-      this.roster[this.slotId] = { slot: this.slotId, label: lbl, activity: this.localActivity, ready: this.localReady };
       if (this.role === 'client') {
-        this._send({ type: 'join', slot: this.slotId, label: lbl });
-      }
-      this._emitPresence();
-      return;
-    }
-    if (msg.type === 'mode' && msg.mode) {
-      this.matchMode = msg.mode;
-      this._emitPresence();
-      return;
-    }
-    if (msg.type === 'activity') {
-      const sl = typeof msg.fromSlot === 'number' ? msg.fromSlot : msg.slot;
-      if (this.roster[sl]) {
-        this.roster[sl].activity = msg.text || 'Active';
-        this._emitPresence();
-      }
-      return;
-    }
-    if (msg.type === 'ready') {
-      const sl = typeof msg.fromSlot === 'number' ? msg.fromSlot : msg.slot;
-      if (this.roster[sl]) {
-        this.roster[sl].ready = !!msg.ready;
-        this._emitPresence();
-        this._checkAllReady();
+        this._send({ type: 'join', slot: this.slotId, name: this.localName, color: this.localColor, tank: this.localTank });
       }
       return;
     }
@@ -245,38 +299,67 @@ export class NetworkAdapter {
       const sl = typeof msg.fromSlot === 'number' ? msg.fromSlot : msg.slot;
       delete this.roster[sl];
       if (this.remoteInputs[sl]) this.remoteInputs[sl] = EMPTY_INPUT();
-      this._emitStatus(`Player ${sl + 1} left Lobby ${this.lobbyCode} (${this.playerCount}/4).`);
+      if (this.role === 'host') this._broadcastRoster();
+      this._emitStatus(`A player left Room ${this.lobbyCode} (${this.playerCount}/4).`);
       this._emitPresence();
       return;
     }
 
     if (this.role === 'host') {
+      const sl = typeof msg.fromSlot === 'number' ? msg.fromSlot : (msg.slot || 1);
       if (msg.type === 'join') {
-        const sl = typeof msg.fromSlot === 'number' ? msg.fromSlot : (msg.slot || 1);
-        this.roster[sl] = { slot: sl, label: `P${sl + 1}`, activity: 'In Lobby', ready: false };
-        this._send({ type: 'roster_sync', roster: this.roster, stageIdx: this.stageIdx, mode: this.matchMode });
-        this._emitStatus(`P${sl + 1} joined Lobby ${this.lobbyCode} (${this.playerCount}/4)! Customize in Hangar or press READY.`);
+        const freeCol = this._pickFreeColor(msg.color);
+        this.roster[sl] = {
+          slot: sl,
+          name: String(msg.name || `P${sl + 1}`).trim().slice(0, 18),
+          color: freeCol,
+          tank: msg.tank || TANK_STYLES[0].id,
+          activity: 'In Lobby',
+          ready: false
+        };
+        this._broadcastRoster();
+        this._emitStatus(`${this.roster[sl].name} joined Room ${this.lobbyCode} (${this.playerCount}/4)!`);
+        this._emitPresence();
+      } else if (msg.type === 'profile' && this.roster[sl]) {
+        const taken = this.getTakenColors(sl);
+        if (msg.name) this.roster[sl].name = String(msg.name).trim().slice(0, 18);
+        if (msg.color && !taken.has(msg.color)) this.roster[sl].color = msg.color;
+        if (msg.tank) this.roster[sl].tank = msg.tank;
+        this._broadcastRoster();
+        this._emitPresence();
+      } else if (msg.type === 'ready' && this.roster[sl]) {
+        this.roster[sl].ready = !!msg.ready;
+        this._broadcastRoster();
+        this._emitPresence();
+      } else if (msg.type === 'activity' && this.roster[sl]) {
+        this.roster[sl].activity = msg.text || 'Active';
+        this._broadcastRoster();
         this._emitPresence();
       } else if (msg.type === 'input' && msg.input) {
-        const sl = typeof msg.fromSlot === 'number' ? msg.fromSlot : (msg.slot || 1);
         this.remoteInputs[sl] = msg.input;
         if (sl === 1) this.remoteInput = msg.input;
       }
     } else if (this.role === 'client') {
       if (msg.type === 'roster_sync' && msg.roster) {
         this.roster = msg.roster;
+        if (this.roster[this.slotId]) {
+          this.localColor = this.roster[this.slotId].color;
+          this.localTank = this.roster[this.slotId].tank;
+          this.localReady = !!this.roster[this.slotId].ready;
+        }
         if (typeof msg.stageIdx === 'number') this.stageIdx = msg.stageIdx;
+        if (typeof msg.dmMapIdx === 'number') this.dmMapIdx = msg.dmMapIdx;
         if (msg.mode) this.matchMode = msg.mode;
-        this._emitStatus(`Connected to Lobby ${this.lobbyCode} (${this.playerCount}/4) — Hangar or press READY!`);
+        this._emitStatus(`Connected to Room ${this.lobbyCode} (${this.playerCount}/4) — Pick tank, color & press READY!`);
         this._emitPresence();
       } else if (msg.type === 'start') {
         this.localReady = false;
-        if (msg.roster) this.roster = msg.roster;
-        for (const p of Object.values(this.roster)) p.ready = false;
+        const rosterList = Array.isArray(msg.roster) ? msg.roster : Object.values(this.roster);
         this.stageIdx = msg.stageIdx || 0;
-        this.matchMode = msg.mode || 'campaign';
+        this.dmMapIdx = msg.dmMapIdx || 0;
+        this.matchMode = msg.mode || 'deathmatch';
         this._emitPresence();
-        if (this.onStartMatch) this.onStartMatch(this.stageIdx, this.matchMode, msg.numPlayers || this.playerCount);
+        if (this.onStartMatch) this.onStartMatch(this.stageIdx, this.matchMode, rosterList, this.dmMapIdx);
       } else if (msg.type === 'snapshot' && msg.data) {
         this.lastSnapshot = msg.data;
         if (this.onSnapshot) this.onSnapshot(msg.data);
@@ -291,13 +374,17 @@ export class NetworkAdapter {
   _emitPresence() {
     if (this.onPresenceChange) {
       this.onPresenceChange({
+        inLobby: this.isInLobby(),
         online: this.isOnlineCoop(),
         role: this.role,
         slotId: this.slotId,
         code: this.lobbyCode,
         mode: this.matchMode,
+        stageIdx: this.stageIdx,
+        dmMapIdx: this.dmMapIdx,
         roster: Object.values(this.roster).sort((a, b) => a.slot - b.slot),
-        localReady: this.localReady
+        localReady: this.localReady,
+        allReady: this.allReady()
       });
     }
   }

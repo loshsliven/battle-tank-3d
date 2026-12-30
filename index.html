@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="description" content="Defense Budget — Tactical toy-diorama tank defense with destructible fortresses, unhinged bosses, mouse-aimed turrets, and questionable municipal spending." />
   <title>DEFENSE BUDGET — Tactical Tank Satire</title>
-  <link rel="stylesheet" href="./styles.css?v=56" />
+  <link rel="stylesheet" href="./styles.css?v=57" />
 </head>
 <body>
   <div id="app">
@@ -257,7 +257,7 @@
           <span id="pad-indicator" class="aaa-pill pad-off">🎮 NO PAD</span>
           <a class="aaa-pill" href="./assets.html" style="text-decoration:none;color:inherit;">📦 ASSETS</a>
           <span class="aaa-score">HI <strong id="nes-high-score">000000</strong></span>
-          <span class="aaa-pill" style="opacity:0.65;">v56</span>
+          <span class="aaa-pill" style="opacity:0.65;">v57</span>
         </div>
         <!-- Hidden legacy compat tags -->
         <span id="nes-p1-score" class="hidden">000000</span>
@@ -602,45 +602,90 @@
       </div>
     </div>
 
-    <!-- Online Co-op & Deathmatch Lobby (1–4P Cloudflare Durable Object Relay!) -->
+    <!-- Unified 1–4P Online Matchmaking Lobby (Host / Join -> Waiting Room -> Tank, Exclusive Color, Map & Ready!) -->
     <div id="online-overlay" class="overlay hidden">
-      <div class="help-card online-card dossier-panel">
+      <div class="help-card online-card lobby-wide dossier-panel">
         <div class="aar-hazard"></div>
         <div class="dossier-inner">
         <div class="help-header">
           <div>
-            <div class="eyebrow left">CLOUDFLARE DURABLE OBJECTS · 1–4P LIVE ONLINE</div>
-            <h2 class="help-title">ONLINE 1–4P LOBBY</h2>
+            <div class="eyebrow left" id="lobby-kicker">ONLINE MATCHMAKING · 1–4 PLAYERS</div>
+            <h2 class="help-title" id="lobby-title">MULTIPLAYER LOBBY</h2>
           </div>
           <button id="btn-online-close" class="icon-btn close-btn" type="button">✕</button>
         </div>
-        <p class="online-desc">Play <strong>1–4P Co-op Campaign</strong> (with Teammate Revives &amp; Directives) or <strong>1–4P Chaos Deathmatch</strong> (4 corners, zero bunkers, rogue AI &amp; Chaos Events)! Customize in Hangar and press <strong>READY</strong> together.</p>
-        <div class="online-mode-row" style="display:flex;gap:8px;margin-bottom:12px;">
-          <button type="button" class="fb-lang-btn active" id="btn-net-mode-coop" data-netmode="campaign">🛡 1–4P CO-OP CAMPAIGN</button>
-          <button type="button" class="fb-lang-btn" id="btn-net-mode-dm" data-netmode="deathmatch">🔥 1–4P CHAOS DEATHMATCH</button>
-        </div>
-        <div class="online-grid">
-          <div class="guide-box">
-            <div class="guide-head">HOST A MATCH (UP TO 4P)</div>
-            <button id="btn-net-host" class="btn-primary small" type="button">★ CREATE LOBBY</button>
-            <div class="net-code-box hidden" id="net-host-code-wrap">
-              <span>CODE:</span> <strong id="net-host-code">----</strong>
+
+        <!-- Step 1: Enter Name & Choose HOST or JOIN -->
+        <div id="lobby-step-entry">
+          <div class="fb-field" style="max-width:340px;margin-bottom:14px;">
+            <label for="net-player-name">YOUR PLAYER NAME</label>
+            <input id="net-player-name" type="text" maxlength="18" placeholder="e.g. Alex / Иван" />
+          </div>
+          <div class="online-mode-row" style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
+            <button type="button" class="fb-lang-btn active" id="btn-net-mode-dm" data-netmode="deathmatch">🔥 CHAOS DEATHMATCH (1–4P)</button>
+            <button type="button" class="fb-lang-btn" id="btn-net-mode-coop" data-netmode="campaign">🛡 CO-OP CAMPAIGN (1–4P)</button>
+          </div>
+          <div class="online-grid">
+            <div class="guide-box">
+              <div class="guide-head">1. HOST A MATCH</div>
+              <p style="font-size:12px;color:#94a3b8;margin:4px 0 12px;">Create a room code, choose the map, wait for players to pick tanks &amp; colors, and start when everyone is Ready.</p>
+              <button id="btn-net-host" class="btn-primary small" type="button">★ HOST MATCH</button>
+              <button id="btn-net-solo-dm" class="btn-ghost small" type="button" style="margin-left:6px;">🤖 SOLO VS BOTS</button>
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
-              <button id="btn-net-start" class="btn-secondary small hidden" type="button">▶ DEPLOY NOW</button>
-              <button id="btn-net-hangar" class="btn-ghost small" type="button">🛠 OPEN HANGAR</button>
+            <div class="guide-box">
+              <div class="guide-head">2. JOIN A MATCH</div>
+              <p style="font-size:12px;color:#94a3b8;margin:4px 0 10px;">Enter the 4-letter Room Code shared by the Host:</p>
+              <div class="net-join-row">
+                <input id="net-join-input" class="net-input" type="text" maxlength="6" placeholder="ABCD" />
+                <button id="btn-net-join" class="btn-secondary small" type="button">→ JOIN</button>
+              </div>
             </div>
           </div>
-          <div class="guide-box">
-            <div class="guide-head">JOIN WITH CODE</div>
-            <div class="net-join-row">
-              <input id="net-join-input" class="net-input" type="text" maxlength="6" placeholder="ABCD" />
-              <button id="btn-net-join" class="btn-secondary small" type="button">JOIN</button>
+        </div>
+
+        <!-- Step 2: Live Waiting Room (Room Code, Tank Style, Exclusive Colors, Host Map Picker, Roster & Ready!) -->
+        <div id="lobby-step-room" class="hidden">
+          <div class="lobby-room-top">
+            <div class="lobby-code-banner">
+              <span class="m-lbl">ROOM CODE</span>
+              <strong id="net-host-code" class="lobby-big-code">----</strong>
+              <button id="btn-net-copy" class="btn-ghost small" type="button">📋 COPY</button>
             </div>
-            <div class="net-status" id="net-status">Offline — host or enter a 4-letter code from another tab.</div>
+            <div class="lobby-map-box" id="lobby-host-controls">
+              <label for="net-map-select" style="font-size:10px;color:#94a3b8;font-weight:800;letter-spacing:0.08em;">LEVEL / TERRAIN (HOST)</label>
+              <select id="net-map-select" class="lobby-select"></select>
+            </div>
+            <div id="lobby-guest-map" class="lobby-guest-map hidden"></div>
+          </div>
+
+          <div class="lobby-room-grid">
+            <div class="guide-box">
+              <div class="guide-head">PLAYERS IN ROOM (<span id="lobby-count">1</span>/4)</div>
+              <div id="lobby-roster-list" class="lobby-roster-list"></div>
+            </div>
+
+            <div class="guide-box">
+              <div class="guide-head">CUSTOMIZE YOUR TANK (COSMETIC)</div>
+              <div style="font-size:10px;color:#94a3b8;font-weight:800;margin-bottom:5px;">TANK MODEL</div>
+              <div id="lobby-tank-picker" class="lobby-chip-row"></div>
+              <div style="font-size:10px;color:#94a3b8;font-weight:800;margin:10px 0 5px;">EXCLUSIVE COLOR (1 PER PLAYER)</div>
+              <div id="lobby-color-picker" class="lobby-color-row"></div>
+            </div>
+          </div>
+
+          <div class="lobby-room-actions">
+            <button id="btn-net-leave" class="btn-ghost small" type="button">← LEAVE ROOM</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button id="btn-net-hangar" class="btn-ghost small" type="button">🛠 HANGAR</button>
+              <button id="btn-lobby-ready" class="btn-secondary small" type="button">✓ READY</button>
+              <button id="btn-net-start" class="btn-primary small hidden" type="button" disabled>▶ START MATCH</button>
+            </div>
           </div>
         </div>
-        <div class="net-peers" id="net-peers"></div>
+
+        <div class="net-status" id="net-status" style="margin-top:10px;">Choose Host or Join to enter a room.</div>
+        <div class="net-peers hidden" id="net-peers"></div>
+        <div class="hidden" id="net-host-code-wrap"></div>
         </div>
       </div>
     </div>
@@ -757,6 +802,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=53"></script>
+  <script type="module" src="./src/main.js?v=57"></script>
 </body>
 </html>

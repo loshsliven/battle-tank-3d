@@ -2,6 +2,7 @@
 
 import { mat4, clamp, lerp, lerpAngle, randRange } from './math.js?v=14';
 import { GRID_W, GRID_H, STAGES, THEMES, ENEMY_SPECS, POWERUP_DEFS, POWERUP_IDS, WEAPONS, DEATHMATCH_MAPS, COOP_MUTATORS } from './levels.js?v=51';
+import { PLAYER_COLORS, TANK_STYLES } from './net.js?v=57';
 import { RADIO_BANTER, PROP_QUIPS, CHASSIS_KITS, TRACK_KITS, ARMOR_KITS, TURRET_KITS, BARREL_STYLES } from './garage.js?v=45';
 import { pickQuip } from './characters.js?v=14';
 
@@ -40,9 +41,13 @@ export class BattleCityGame {
     this.dmTimer = 180;
     this.dmMapIndex = 0;
     this.dmChaosTimer = 42;
+    this.dmRegenTimer = 24;
     this.dmChaosLabel = '';
     this.dmOvertime = false;
     this.activeMutator = null;
+    this.localPlayerSlot = 0;
+    this.lobbyRoster = null;
+    this.weaponDrops = []; // { x, z, weaponIdx, amt, life, bob, color, name }
     this.customStage = null;
     this.hangarActive = false;
     this.salvage = []; // magnetic { x, z, res: 'scrap'|'cells'|'cores', amt, life, bob }
@@ -105,6 +110,7 @@ export class BattleCityGame {
     this.mortars = [];
     this.lasers = [];
     this.powerups = [];
+    this.weaponDrops = [];
     this.drones = [];
     this.rings = [];
     this.debris = [];
@@ -186,6 +192,7 @@ export class BattleCityGame {
     this.mortars = [];
     this.lasers = [];
     this.powerups = [];
+    this.weaponDrops = [];
     this.drones = [];
     this.rings = [];
     this.debris = [];
@@ -207,6 +214,7 @@ export class BattleCityGame {
     this.postBossLootAnnounced = false;
     this.stageBossSpec = spec.boss || null;
     this.salvage = [];
+    this.weaponDrops = [];
     this.props = [];
     this.scenery = [];
 
@@ -324,14 +332,28 @@ export class BattleCityGame {
       const DM_CORNERS = [[-12, -6], [12, -6], [-12, 6], [12, 6]];
       this.hqAlive = false; // Pure PvP + Rogue AI mayhem — no HQ base!
       this.players = [];
-      const humanCount = clamp(this.numPlayers || 1, 1, 4);
+      const roster = Array.isArray(this.lobbyRoster) && this.lobbyRoster.length ? this.lobbyRoster : null;
+      const humanCount = roster ? roster.length : clamp(this.numPlayers || 1, 1, 4);
+      const usedCols = new Set((roster || []).map(r => r.color));
       for (let i = 0; i < 4; i++) {
         const [sx, sz] = DM_CORNERS[i];
-        const p = this._createPlayer(i, sx, sz, i >= humanCount);
+        const isBot = i >= humanCount;
+        const prof = roster && roster[i] ? roster[i] : null;
+        let colId = prof?.color;
+        if (!colId) {
+          const free = PLAYER_COLORS.find(c => !usedCols.has(c.id)) || PLAYER_COLORS[i % PLAYER_COLORS.length];
+          colId = free.id;
+          usedCols.add(colId);
+        }
+        const p = this._createPlayer(i, sx, sz, isBot, {
+          name: prof?.name || (isBot ? `BOT-${i + 1}` : `P${i + 1}`),
+          colorId: colId,
+          tankStyle: prof?.tank || TANK_STYLES[i % TANK_STYLES.length].id
+        });
         p.yaw = Math.atan2(-sx, -sz);
         p.targetYaw = p.yaw;
         p.turretYaw = p.yaw;
-        p.shieldTimer = 2.5; // 2.5s spawn protection (zero bunkers!)
+        p.shieldTimer = 2.5;
         p.lives = 99;
         this.players.push(p);
       }
@@ -340,10 +362,12 @@ export class BattleCityGame {
       const COOP_SPAWNS = [[-2, CENTER_Z], [2, CENTER_Z], [-5, CENTER_Z], [5, CENTER_Z]];
       const prev = this.players;
       this.players = [];
-      const count = clamp(this.numPlayers || 1, 1, 4);
+      const roster = Array.isArray(this.lobbyRoster) && this.lobbyRoster.length ? this.lobbyRoster : null;
+      const count = roster ? roster.length : clamp(this.numPlayers || 1, 1, 4);
       for (let i = 0; i < count; i++) {
         const [sx, sz] = COOP_SPAWNS[i] || [0, CENTER_Z];
-        const p = this._createPlayer(i, sx, sz, false);
+        const prof = roster && roster[i] ? roster[i] : null;
+        const p = this._createPlayer(i, sx, sz, false, prof ? { name: prof.name, colorId: prof.color, tankStyle: prof.tank } : null);
         if (prev[i] && prev[i].keepAcrossStages) {
           p.lives = Math.max(2, prev[i].lives);
           p.tier = prev[i].tier;
@@ -401,17 +425,13 @@ export class BattleCityGame {
     return RADIO_BANTER[this.stageIndex % RADIO_BANTER.length];
   }
 
-  _createPlayer(id, x, z, isBot = false) {
-    const g = (id === 0 && !isBot && this.garage) ? this.garage.data : null;
+  _createPlayer(id, x, z, isBot = false, profile = null) {
+    const g = (id === 0 && !isBot && !profile && this.garage) ? this.garage.data : null;
     const u = g ? g.upgrades : { armor: 1, cannon: 1, engine: 1, arsenal: 1, hq: 0 };
-    const gs = (id === 0 && !isBot && this.garage) ? this.garage.getComputedStats() : { hpBonus: 0, speedMult: 1, turnMult: 1, turretSpeed: 4.8, fireRateMult: 1, dmgMult: 1, dashRefillMult: 1, iceGrip: 0, ammoMult: 1, scrapMult: 1, stealthBonus: 0 };
-    const P_PALETTES = [
-      { rgb: [1.0, 0.78, 0.22], trim: [0.85, 0.56, 0.08] },
-      { rgb: [0.22, 0.88, 0.96], trim: [0.06, 0.55, 0.78] },
-      { rgb: [0.28, 0.92, 0.48], trim: [0.10, 0.62, 0.28] },
-      { rgb: [0.95, 0.36, 0.86], trim: [0.68, 0.14, 0.60] }
-    ];
-    const paint = (id === 0 && !isBot && this.garage) ? this.garage.getPaintSpec() : P_PALETTES[id % 4];
+    const gs = (id === 0 && !isBot && !profile && this.garage) ? this.garage.getComputedStats() : { hpBonus: 0, speedMult: 1, turnMult: 1, turretSpeed: 4.8, fireRateMult: 1, dmgMult: 1, dashRefillMult: 1, iceGrip: 0, ammoMult: 1, scrapMult: 1, stealthBonus: 0 };
+    const colDef = (profile && PLAYER_COLORS.find(c => c.id === profile.colorId)) || PLAYER_COLORS[id % PLAYER_COLORS.length];
+    const paint = (id === 0 && !isBot && !profile && this.garage) ? this.garage.getPaintSpec() : { rgb: colDef.rgb, trim: colDef.trim };
+    const styleDef = (profile && TANK_STYLES.find(t => t.id === profile.tankStyle)) || TANK_STYLES[0];
     const startTier = this.gameMode === 'deathmatch' ? 2 : clamp(u.cannon || 1, 1, 4);
     const startMaxHp = this.gameMode === 'deathmatch' ? 120 : Math.max(75, (2 + Math.max(1, u.armor || 1) + (startTier >= 4 ? 1 : 0) + (gs.hpBonus || 0)) * 25);
     const ammoMult = (1 + ((u.arsenal || 1) - 1) * 0.25) * (gs.ammoMult || 1);
@@ -419,7 +439,9 @@ export class BattleCityGame {
     return {
       id,
       isBot: !!isBot,
-      name: isBot ? `BOT-${id + 1}` : `P${id + 1}`,
+      name: (profile && profile.name) || (isBot ? `BOT-${id + 1}` : (id === 0 ? (localStorage.getItem('db3d_player_name') || 'P1') : `P${id + 1}`)),
+      colorHex: colDef.hex,
+      tankStyle: styleDef.hull,
       x, z,
       vx: 0, vz: 0,
       yaw: Math.PI,
@@ -460,7 +482,8 @@ export class BattleCityGame {
       topper: g ? g.topper : 'none',
       repairAccum: 0,
       weaponIdx: 0,
-      ammo: WEAPONS.map(w => Math.round(w.maxAmmo * ammoMult)),
+      // Special weapons are PICKUP-ONLY (start at 0 ammo; collect weapon parcels dropped by slain enemies!)
+      ammo: WEAPONS.map(() => 0),
       ammoRegen: WEAPONS.map(() => 0),
       altCd: 0,
       fireCd: 0,
@@ -616,20 +639,23 @@ export class BattleCityGame {
     return [cp[0] + dx * t, cp[2] + dz * t];
   }
 
-  startGame(numPlayers = 1, startStage = 0, mode = 'campaign') {
+  startGame(numPlayers = 1, startStage = 0, mode = 'campaign', opts = {}) {
     this.customStage = null;
     this.gameMode = mode;
+    this.lobbyRoster = Array.isArray(opts.roster) ? opts.roster : null;
+    this.localPlayerSlot = typeof opts.localSlot === 'number' ? opts.localSlot : 0;
     this.survivalWave = 1;
     this.survivalTime = 0;
     this.dmTimer = 180; // 3:00 Chaos Deathmatch timer!
     this.dmChaosTimer = 42;
+    this.dmRegenTimer = 24;
     this.dmChaosLabel = '';
     this.dmOvertime = false;
     this.activeMutator = (mode === 'campaign' && numPlayers >= 2)
       ? COOP_MUTATORS[Math.floor(Math.random() * COOP_MUTATORS.length)]
       : null;
     if (mode === 'deathmatch') {
-      this.dmMapIndex = (this.dmMapIndex + 1) % DEATHMATCH_MAPS.length;
+      this.dmMapIndex = typeof opts.dmMapIdx === 'number' ? opts.dmMapIdx : ((this.dmMapIndex + 1) % DEATHMATCH_MAPS.length);
     }
     this.audio.unlock();
     this.numPlayers = numPlayers;
@@ -1011,7 +1037,7 @@ export class BattleCityGame {
     const s = bossOverride ? {
       ...base,
       name: bossOverride.name,
-      hp: Math.round(bossOverride.hp * 12),
+      hp: Math.round(bossOverride.hp * 16), // Tougher, more formidable bosses!
       dmg: 22 + Math.min(16, Math.round(stg * 1.6)),
       speed: bossOverride.speed * speedMult,
       fireCd: Math.max(0.85, bossOverride.fireCd * cdMult),
@@ -1383,6 +1409,7 @@ export class BattleCityGame {
     this._updateTerrainPhysics(dt);
     this._updateDynamicEvents(dt);
     this._updatePowerups(dt);
+    this._updateWeaponDrops(dt);
     this._updateSalvage(dt);
     this._updateParticles(dt);
     this._updateDebris(dt);
@@ -1424,6 +1451,36 @@ export class BattleCityGame {
           this.dmChaosLabel = '🌑 POWER OUTAGE!';
           this.audio.playEMP();
           this.ui.showToast('🌑', 'CHAOS EVENT: POWER OUTAGE!', 'Headlights & Lasers only for 16s!', '#38e8ff');
+        }
+      }
+      // Periodically regenerate destroyed obstacles & barrels every 24s so terrain stays tactical!
+      this.dmRegenTimer = (this.dmRegenTimer || 24) - camDt;
+      if (this.dmRegenTimer <= 0 && this.dmTimer > 12) {
+        this.dmRegenTimer = 24;
+        const regenSpots = [
+          [-9, -3], [9, -3], [-9, 3], [9, 3], [-5, 0], [5, 0],
+          [0, -4], [0, 4], [-7, -5], [7, -5], [-7, 5], [7, 5]
+        ];
+        let rebuilt = 0;
+        for (const [rx, rz] of regenSpots) {
+          if (rebuilt >= 4) break;
+          if (Math.random() > 0.45) continue;
+          const busy = this.players.some(pl => pl.alive && Math.hypot(pl.x - rx, pl.z - rz) < 1.5) ||
+                       this.enemies.some(en => en.alive && Math.hypot(en.x - rx, en.z - rz) < 1.5);
+          if (busy) continue;
+          const c = rx + CENTER_X, r = rz + CENTER_Z;
+          if (this.getSub(c * 2, r * 2) === SUB_EMPTY) {
+            this.setTileSubs(c, r, Math.random() < 0.35 ? SUB_CONCRETE : SUB_BRICK);
+            this._spawnRing(rx, 0.15, rz, 1.2, [1.0, 0.82, 0.25], 0.45);
+            rebuilt++;
+          }
+        }
+        if (this.barrels.filter(b => b.alive).length < 5) {
+          const bx = randRange(-9, 9), bz = randRange(-4, 4);
+          if (!this.isSolidForTank(bx, bz, 0.4, false, null)) {
+            this.barrels.push({ x: bx, z: bz, alive: true, hp: 1, flash: 0 });
+            this._spawnRing(bx, 0.15, bz, 1.0, [1.0, 0.35, 0.2], 0.4);
+          }
         }
       }
       // Spawn neutral Rogue AI tanks from 4 mid-edge gates (hostile to ALL players!)
@@ -1684,22 +1741,7 @@ export class BattleCityGame {
       this.cycleWeapon(p.id, 1);
     }
 
-    // Slower passive secondary ammo regen (×0.55) so counter-kills & ammo refunds matter!
-    const rMult = (p.ammoRegenMult || 1.0) * 0.55;
-    for (let wi = 0; wi < WEAPONS.length; wi++) {
-      const w = WEAPONS[wi];
-      const maxA = Math.round(w.maxAmmo * (p.ammoRegenMult || 1.0));
-      if (p.ammo[wi] < maxA) {
-        p.ammoRegen[wi] += dt * rMult;
-        if (p.ammoRegen[wi] >= w.regenSec) {
-          p.ammoRegen[wi] = 0;
-          p.ammo[wi]++;
-        }
-      } else {
-        p.ammoRegen[wi] = 0;
-      }
-    }
-
+    // Special weapons are PICKUP-ONLY (no passive ammo regen — collect Weapon Parcels dropped by slain units!)
     // Passive EMP recharge
     p.empCharge = Math.min(1, p.empCharge + dt * 0.06);
 
@@ -2959,8 +3001,11 @@ export class BattleCityGame {
             dur: 1.75
           });
         } else if (e.type === 'boss') {
+          // Smart Boss Aiming: leads shots ahead of moving player tanks!
           const target = this._findNearestPlayer(e.x, e.z);
-          const aimYaw = target ? Math.atan2(target.x - e.x, target.z - e.z) : e.yaw;
+          const leadX = target ? (target.x + (target.vx || 0) * 0.42) : this.hqPos[0];
+          const leadZ = target ? (target.z + (target.vz || 0) * 0.42) : this.hqPos[2];
+          const aimYaw = Math.atan2(leadX - e.x, leadZ - e.z);
           const uType = e.spec.unitType || 'artillery';
           const mType = e.spec.mechType || 'titan';
           if (!e.phase2) {
@@ -3868,10 +3913,15 @@ export class BattleCityGame {
 
     if (e.type === 'convoy') {
       this._spawnPowerup(null, e.x - 0.5, e.z);
-      this._spawnPowerup(null, e.x + 0.5, e.z);
+      this._spawnWeaponParcel(e.x + 0.5, e.z, true);
       this._spawnSalvage(e.x, e.z, 'cells', 3);
-    } else if (e.bonus) {
-      this._spawnPowerup(null, e.x, e.z);
+    } else if (e.type === 'boss') {
+      this._spawnWeaponParcel(e.x - 0.6, e.z, true);
+      this._spawnWeaponParcel(e.x + 0.6, e.z, true);
+    } else if (e.bonus || Math.random() < 0.62) {
+      // Slain enemies drop rarity-weighted Weapon Parcels (Laser is rarest!)
+      this._spawnWeaponParcel(e.x, e.z, e.type === 'heavy');
+      if (e.bonus) this._spawnPowerup(null, e.x + 0.5, e.z);
     }
     // Always award salvage resources for the Hangar Garage!
     if (this.garage) {
@@ -3881,6 +3931,78 @@ export class BattleCityGame {
       } else if (e.type === 'boss') {
         this._spawnSalvage(e.x - 0.4, e.z, 'cores', 1);
         this._spawnSalvage(e.x + 0.4, e.z, 'cells', 2);
+      }
+    }
+  }
+
+  _spawnWeaponParcel(x, z, forceRare = false) {
+    if (this.weaponDrops.length >= 10) this.weaponDrops.shift();
+    // Rarity-weighted weapon parcel table (strongest weapons like Rail Laser drop much less often!)
+    const r = Math.random();
+    let wId = 'spread', amt = 4;
+    if (forceRare) {
+      if (r < 0.25) { wId = 'laser'; amt = 1; }
+      else if (r < 0.55) { wId = 'mortar'; amt = 2; }
+      else if (r < 0.80) { wId = 'mines'; amt = 2; }
+      else { wId = 'missile'; amt = 3; }
+    } else {
+      if (r < 0.22) { wId = 'spread'; amt = 4; }
+      else if (r < 0.40) { wId = 'flame'; amt = 6; }
+      else if (r < 0.56) { wId = 'cryo'; amt = 4; }
+      else if (r < 0.69) { wId = 'missile'; amt = 3; }
+      else if (r < 0.80) { wId = 'tesla'; amt = 3; }
+      else if (r < 0.89) { wId = 'mines'; amt = 2; }
+      else if (r < 0.95) { wId = 'mortar'; amt = 2; }
+      else { wId = 'laser'; amt = 1; } // Rarest (5%) — 165 DMG 3.5s Charged Rail Laser!
+    }
+    const wIdx = WEAPONS.findIndex(w => w.id === wId);
+    if (wIdx < 0) return;
+    const w = WEAPONS[wIdx];
+    const hex = w.color || '#ffd166';
+    const rgb = [
+      parseInt(hex.slice(1, 3), 16) / 255,
+      parseInt(hex.slice(3, 5), 16) / 255,
+      parseInt(hex.slice(5, 7), 16) / 255
+    ];
+    this.weaponDrops.push({
+      x: clamp(x, -HALF_W + 0.8, HALF_W - 0.8),
+      z: clamp(z, -HALF_H + 0.8, HALF_H - 0.8),
+      weaponIdx: wIdx,
+      wId,
+      amt,
+      name: w.name,
+      icon: w.icon,
+      colorHex: hex,
+      rgb,
+      life: 22,
+      bob: randRange(0, Math.PI * 2)
+    });
+    this._spawnRing(x, 0.12, z, 1.1, rgb, 0.4);
+  }
+
+  _updateWeaponDrops(dt) {
+    for (let i = this.weaponDrops.length - 1; i >= 0; i--) {
+      const wd = this.weaponDrops[i];
+      wd.bob += dt * 3.5;
+      wd.life -= dt;
+      if (wd.life <= 0) {
+        this.weaponDrops.splice(i, 1);
+        continue;
+      }
+      for (const p of this.players) {
+        if (!p.alive) continue;
+        if (Math.hypot(p.x - wd.x, p.z - wd.z) < 0.82) {
+          const w = WEAPONS[wd.weaponIdx];
+          const maxA = Math.round((w ? w.maxAmmo : 6) * 2); // Collecting same parcel stacks extra ammo!
+          p.ammo[wd.weaponIdx] = Math.min(maxA, (p.ammo[wd.weaponIdx] || 0) + wd.amt);
+          // Auto-equip if current weapon is empty
+          if ((p.ammo[p.weaponIdx] || 0) <= 0) p.weaponIdx = wd.weaponIdx;
+          this.audio.playPowerupPickup();
+          this._spawnRing(wd.x, 0.2, wd.z, 1.4, wd.rgb, 0.4);
+          this._addFloatPop(wd.x, 1.15, wd.z, `+${wd.amt} ${wd.icon} ${wd.name} (${p.ammo[wd.weaponIdx]})`, wd.colorHex, 15);
+          this.weaponDrops.splice(i, 1);
+          break;
+        }
       }
     }
   }
@@ -4257,10 +4379,10 @@ export class BattleCityGame {
       wantTarget = [p.x + fx * 3.1, 0.42, p.z + fz * 3.1];
       wantFov = p.dashTimer > 0 || p.turboTimer > 0 ? 58 : 54;
     } else {
-      // Full-screen Tactical 3D view — 29×17 widescreen battlefield fills the whole screen edge-to-edge!
+      // Full-screen Tactical 3D view — slightly pulled back so slim top/bottom HUD never overlaps arena!
       const aspect = (this.renderer.width || 1280) / Math.max(1, this.renderer.height || 720);
       const fit = Math.max(1.0, (GRID_W / GRID_H) / Math.max(0.85, aspect));
-      wantPos = [0, 18.2 * fit, 11.8 * fit];
+      wantPos = [0, 19.6 * fit, 12.6 * fit];
       wantTarget = [0, 0, 0.35];
       wantFov = 44;
     }
@@ -4697,6 +4819,11 @@ export class BattleCityGame {
         }
         continue;
       }
+      // Bright Yellow Ground Circle under YOUR tank so you always spot yourself instantly!
+      if (!this.hangarActive && p.id === (this.localPlayerSlot || 0)) {
+        mat4.compose(m, p.x, 0.06, p.z, 0, this.time * 1.8, 0, 1.24, 0.4, 1.24);
+        r.drawMesh('ring', m, { color: [1.0, 0.92, 0.14], emissive: [0.95, 0.85, 0.10], unlit: true, castShadow: false });
+      }
       // Deathmatch Killstreak Bounty Golden Aura (streak >= 3)!
       if (this.gameMode === 'deathmatch' && (p.streak || 0) >= 3) {
         mat4.compose(m, p.x, 0.1, p.z, 0, this.time * 4.2, 0, 1.35, 0.5, 1.35);
@@ -4714,7 +4841,8 @@ export class BattleCityGame {
       const sprayDef   = (p.id === 0 && this.garage) ? this.garage.getSpraySpec() : null;
       const wantsModular = p.id === 0 && chassisDef && chassisDef.isModular && r.hasMesh(chassisDef.mesh);
       const wantsGlb = p.id === 0 && chassisDef && chassisDef.isGLB && r.hasMesh(chassisDef.mesh);
-      const tierHull = wantsModular ? chassisDef.mesh
+      const tierHull = (p.tankStyle && !wantsModular && !wantsGlb) ? p.tankStyle
+        : wantsModular ? chassisDef.mesh
         : wantsGlb ? chassisDef.mesh
         : (p.tier >= 4 ? 'tankHullRoyal' : 'tankHull');
       const tierBarrel = wantsModular ? (barrelDef && barrelDef.mesh && r.hasMesh(barrelDef.mesh) ? barrelDef.mesh : 'mod_barrel_single')
@@ -4892,6 +5020,10 @@ export class BattleCityGame {
         : 'glb_hover_tank';
       const eUseGlb = r.hasMesh(eGlbName);
       const isBlenderEnemy = eGlbName.startsWith('mod_enemy_');
+      // Distinct AI Enemy Contrast: crisp crimson hazard ground ring + dark tactical gunmetal tint so AI vs Players are unmistakable!
+      mat4.compose(m, e.x, 0.05, e.z, 0, -this.time * 2.2, 0, 1.05, 0.35, 1.05);
+      r.drawMesh('ring', m, { color: [1.0, 0.18, 0.22], emissive: [0.85, 0.12, 0.16], alpha: 0.78, unlit: true, castShadow: false });
+
       this._drawTank(e.x, e.z, e.yaw, e.yaw, 0, 0, e.recoil, e.treadOffset, {
         y: 0,
         hull: eUseGlb ? eGlbName : e.spec.hull,
@@ -4899,14 +5031,14 @@ export class BattleCityGame {
         isBlenderEnemy,
         barrel: e.spec.barrel,
         scale: e.spec.scale,
-        color: col,
+        color: [col[0] * 0.62, col[1] * 0.56, col[2] * 0.56],
         glbTint: e.hitFlash > 0.15 ? [1.45, 1.38, 1.2]
           : (this.freezeTimer > 0 || e.stunTimer > 0 ? [0.58, 0.88, 1.25]
           : (e.bonus && Math.floor(this.time * 9) % 2 === 0 ? [1.35, 0.42, 0.42]
-          : (isBlenderEnemy ? col : [Math.min(1.25, 0.45 + col[0] * 0.85), Math.min(1.25, 0.45 + col[1] * 0.85), Math.min(1.25, 0.45 + col[2] * 0.85)]))),
-        trim: [0.25, 0.27, 0.32],
-        emissive: e.hitFlash > 0.2 ? [0.45, 0.3, 0.1] : (this.freezeTimer > 0 || e.stunTimer > 0 ? [0.06, 0.18, 0.35] : [0, 0, 0]),
-        headlight: [1.0, 0.35, 0.25]
+          : [0.52, 0.44, 0.46])),
+        trim: [0.85, 0.18, 0.22],
+        emissive: e.hitFlash > 0.2 ? [0.45, 0.3, 0.1] : (this.freezeTimer > 0 || e.stunTimer > 0 ? [0.06, 0.18, 0.35] : [0.10, 0.02, 0.02]),
+        headlight: [1.0, 0.22, 0.22]
       });
       // Sniper Laser Sight Telegraph! (dodge with Shift or Parry with V!)
       if (e.type === 'sniper' && e.aimCharge > 0) {
@@ -4935,6 +5067,16 @@ export class BattleCityGame {
       if (!pr.alive) continue;
       mat4.compose(m, pr.x, this.getElevAt(pr.x, pr.z), pr.z, 0, 0.25, 0, 1, 1, 1);
       r.drawMesh(crateMesh, m, { color: crateMesh === 'propCrate' ? [0.78, 0.56, 0.24] : [1, 1, 1], shininess: 28, spec: 0.3, rim: 0.22 });
+    }
+
+    // Weapon Parcels (collectible ammo drops for special weapons!)
+    for (const wd of this.weaponDrops) {
+      const y = 0.34 + Math.sin(wd.bob) * 0.1;
+      mat4.compose(m, wd.x, y, wd.z, 0.22, wd.bob * 0.9, 0.18, 0.56, 0.42, 0.56);
+      r.drawMesh('box', m, { color: wd.rgb, emissive: [wd.rgb[0] * 0.55, wd.rgb[1] * 0.55, wd.rgb[2] * 0.55], shininess: 90, spec: 0.9 });
+      mat4.compose(m, wd.x, 0.08, wd.z, 0, -wd.bob, 0, 0.92, 0.4, 0.92);
+      r.drawMesh('ring', m, { color: wd.rgb, emissive: wd.rgb, unlit: true, castShadow: false });
+      r.addPointLight(wd.x, 0.65, wd.z, 2.2, wd.rgb, 0.85);
     }
 
     // Magnetic Salvage Drops (Scrap Bolts, Power Cells, Boss Cores!)
@@ -5447,9 +5589,21 @@ export class BattleCityGame {
         });
       }
     }
-    // Floating crisp world-space HP bars for damaged player & ALL alive enemies (elevation-aware!)
+    // Floating crisp world-space HP bars + Player Nameplates above every player tank!
     for (const p of this.players) {
-      if (p.alive && p.hp < p.maxHp && mat4.project(this._proj, p.x, this.getElevAt(p.x, p.z) + 1.08, p.z, this.renderer.vpMat, cw, ch)) {
+      if (!p.alive) continue;
+      if (mat4.project(this._proj, p.x, 1.38, p.z, this.renderer.vpMat, cw, ch)) {
+        const crown = (this.gameMode === 'deathmatch' && (p.streak || 0) >= 3) ? '👑 ' : '';
+        items.push({
+          x: this._proj[0],
+          y: this._proj[1],
+          text: `${crown}${p.name || 'P' + (p.id + 1)}`,
+          color: p.colorHex || '#ffd166',
+          size: 12,
+          alpha: 0.95
+        });
+      }
+      if (p.hp < p.maxHp && mat4.project(this._proj, p.x, 1.08, p.z, this.renderer.vpMat, cw, ch)) {
         bars.push({ x: this._proj[0], y: this._proj[1], pct: p.hp / p.maxHp, color: '#4ade80', alpha: 1, cls: 'player' });
       }
     }
