@@ -112,6 +112,8 @@ export class BattleCityGame {
     this.powerupDropTimer = 11;
     this.bossPhase = 'none'; // 'none' | 'intro' | 'fighting' | 'defeated'
     this.bossIntroTimer = 0;
+    this.postBossLootTimer = 0;
+    this.postBossLootAnnounced = false;
     this.stageBossSpec = null;
 
     // Camera state
@@ -181,6 +183,8 @@ export class BattleCityGame {
     this.powerupDropTimer = 11;
     this.bossPhase = 'none';
     this.bossIntroTimer = 0;
+    this.postBossLootTimer = 0;
+    this.postBossLootAnnounced = false;
     this.stageBossSpec = spec.boss || null;
     this.salvage = [];
     this.props = [];
@@ -425,6 +429,9 @@ export class BattleCityGame {
       stunTimer: 0,
       parryTimer: 0,
       parryCd: 0,
+      parryFlash: 0,
+      laserCharge: 0,
+      laserMaxPopped: false,
       ambushTimer: 0,
       slowTimer: 0,
       jamTimer: 0,
@@ -1355,6 +1362,21 @@ export class BattleCityGame {
         this._spawnPowerup();
         this.ui.showToast('⚔', `WAVE ${nextWave} INCOMING!`, 'Enemies growing tougher — +1 Armor restored!', '#ffd166');
       } else {
+        // Post-Boss Reward Collection Grace Window (7s so players can collect all boss Salvage/Cores before Victory!)
+        if (!this.postBossLootAnnounced) {
+          this.postBossLootAnnounced = true;
+          this.postBossLootTimer = 7.0;
+          this.ui.showToast('💎', 'BOSS DEFEATED! COLLECT REWARDS', 'Grab Scrap & Cores (7s) · Press SPACE when ready!', '#4ade80');
+        }
+        if (this.postBossLootTimer > 0) {
+          this.postBossLootTimer = Math.max(0, this.postBossLootTimer - dt);
+          const hasLoot = this.salvage.length > 0 || this.powerups.length > 0;
+          const skipNow = this.postBossLootTimer < 5.8 && (input.keys.has('Space') || input.keys.has('Enter'));
+          if (hasLoot && !skipNow && this.postBossLootTimer > 0) {
+            this.ui.syncHud(this);
+            return;
+          }
+        }
         // Trigger 3.2s Choreographed Stage Victory Animation BEFORE showing Victory Screen!
         this.mode = 'victory_anim';
         this.victoryTimer = 3.2;
@@ -1452,6 +1474,7 @@ export class BattleCityGame {
     if (p.stunTimer > 0) p.stunTimer = Math.max(0, p.stunTimer - dt);
     if (p.parryTimer > 0) p.parryTimer = Math.max(0, p.parryTimer - dt);
     if (p.parryCd > 0) p.parryCd = Math.max(0, p.parryCd - dt);
+    if (p.parryFlash > 0) p.parryFlash = Math.max(0, p.parryFlash - dt);
     if (p.ambushTimer > 0) p.ambushTimer = Math.max(0, p.ambushTimer - dt);
     if (p.slowTimer > 0) p.slowTimer = Math.max(0, p.slowTimer - dt);
     if (p.jamTimer > 0) p.jamTimer = Math.max(0, p.jamTimer - dt);
@@ -1811,20 +1834,45 @@ export class BattleCityGame {
       this._addFloatPop(p.x, 1.05, p.z, 'HIDDEN', '#4ade80', 12);
     }
 
-    // Firing Primary & Secondary (Right-Click / Alt Key)!
+    // Firing Primary & Secondary (with 3.5s Hold-to-Charge Rail Laser!)
     if (ctrl.fire && p.fireCd <= 0) {
       p.lastShotAge = 0;
       this._firePlayerWeapon(p);
     }
-    if (ctrl.alt && p.altCd <= 0) {
-      p.lastShotAge = 0;
-      this._fireSecondaryWeapon(p);
+    const curW = WEAPONS[p.weaponIdx];
+    const isLaserSel = curW && curW.id === 'laser';
+    if (isLaserSel && p.ammo[p.weaponIdx] > 0 && p.altCd <= 0) {
+      if (ctrl.alt) {
+        p.laserCharge = Math.min(3.5, (p.laserCharge || 0) + dt);
+        if (Math.random() < 0.45) {
+          const lfx = Math.sin(p.turretYaw), lfz = Math.cos(p.turretYaw);
+          this._addSpark(p.x + lfx * 0.78, 0.56, p.z + lfz * 0.78, p.laserCharge >= 3.3 ? [1.0, 0.88, 0.35] : [0.91, 0.47, 0.98], 0.16);
+        }
+        if (p.laserCharge >= 3.3 && !p.laserMaxPopped) {
+          p.laserMaxPopped = true;
+          this.audio.playShieldPing(p.x, p.z);
+          this._spawnRing(p.x, 0.35, p.z, 1.5, [1.0, 0.84, 0.25], 0.35);
+          this._addFloatPop(p.x, 1.25, p.z, '⚡ LASER MAX CHARGE!', '#ffd166', 15);
+        }
+      } else if ((p.laserCharge || 0) > 0) {
+        const chargeFrac = clamp((p.laserCharge || 0) / 3.5, 0, 1);
+        p.laserCharge = 0;
+        p.laserMaxPopped = false;
+        p.lastShotAge = 0;
+        this._fireSecondaryWeapon(p, chargeFrac);
+      }
+    } else {
+      if (!isLaserSel) { p.laserCharge = 0; p.laserMaxPopped = false; }
+      if (ctrl.alt && p.altCd <= 0) {
+        p.lastShotAge = 0;
+        this._fireSecondaryWeapon(p, 0);
+      }
     }
 
     return speed > 0.3;
   }
 
-  _fireSecondaryWeapon(p) {
+  _fireSecondaryWeapon(p, chargeFrac = 0) {
     if (p.jamTimer > 0) {
       this._addFloatPop(p.x, 1.05, p.z, 'JAMMED!', '#f472b6', 14);
       if (p.fireCd <= 0) this._firePlayerWeapon(p);
@@ -1852,18 +1900,18 @@ export class BattleCityGame {
       this.audio.playShoot(3, false, muzzleX, muzzleZ);
       const speed = 11.2 + p.tier * 0.8;
       for (const ang of [-0.28, 0, 0.28]) {
-        this._spawnBullet(muzzleX, muzzleZ, yaw + ang, speed, 12, 'player', p, {
+        this._spawnBullet(muzzleX, muzzleZ, yaw + ang, speed, 10, 'player', p, {
           pierceSteel: p.tier >= 4, color: [1.0, 0.62, 0.2], bounces: 2, dmgType: 'spread'
         });
       }
       this._addSpark(muzzleX, 0.52, muzzleZ, [1.0, 0.7, 0.3], 0.45);
     } else if (w.id === 'laser') {
       this.audio.playLaser(muzzleX, muzzleZ);
-      this._fireLaser(p, muzzleX, muzzleZ, fx, fz);
+      this._fireLaser(p, muzzleX, muzzleZ, fx, fz, chargeFrac);
     } else if (w.id === 'missile') {
       this.audio.playMissile(muzzleX, muzzleZ);
       for (const ang of [-0.22, 0.22]) {
-        this._spawnBullet(muzzleX, muzzleZ, yaw + ang, 9.6, 22, 'player', p, {
+        this._spawnBullet(muzzleX, muzzleZ, yaw + ang, 9.6, 20, 'player', p, {
           missile: true, pierceSteel: p.tier >= 4, color: [1.0, 0.36, 0.32], dmgType: 'missile'
         });
       }
@@ -1903,7 +1951,7 @@ export class BattleCityGame {
         }
         for (const e of this.enemies) {
           if (e.alive && Math.hypot(fxP - e.x, fzP - e.z) < e.radius + 0.55) {
-            this._damageEnemy(e, 8, p, 'flame', muzzleX, muzzleZ);
+            this._damageEnemy(e, 7, p, 'flame', muzzleX, muzzleZ);
           }
         }
       }
@@ -2066,8 +2114,10 @@ export class BattleCityGame {
           this.audio.playExplosion(true);
           this.shake = Math.max(this.shake, 0.4);
           for (const e of this.enemies) {
-            if (e.alive && Math.hypot(e.x - mn.x, e.z - mn.z) < 1.9) {
-              this._damageEnemy(e, 55, mn.owner, 'mine', mn.x, mn.z);
+            if (e.alive && Math.hypot(e.x - mn.x, e.z - mn.z) < 2.15) {
+              // MINES ARE HIGHEST SKILL TRAP DMG: 135!
+              this._damageEnemy(e, 135, mn.owner, 'mine', mn.x, mn.z);
+              this._addFloatPop(e.x, 1.4, e.z, 'MINE AMBUSH! -135', '#4ade80', 17);
             }
           }
           this.mines.splice(i, 1);
@@ -2231,10 +2281,12 @@ export class BattleCityGame {
     }
   }
 
-  _fireLaser(p, sx, sz, fx, fz) {
+  _fireLaser(p, sx, sz, fx, fz, chargeFrac = 0) {
     let dist = 0;
     const step = 0.22;
-    const maxDist = 14.5;
+    const isMax = chargeFrac >= 0.92;
+    const isUncharged = chargeFrac < 0.14;
+    const maxDist = isMax ? 20.0 : isUncharged ? 10.5 : 15.5;
     let endX = sx, endZ = sz;
     const hitEnemies = new Set();
 
@@ -2245,12 +2297,14 @@ export class BattleCityGame {
       endX = cx; endZ = cz;
       if (Math.abs(cx) > HALF_W || Math.abs(cz) > HALF_H) break;
 
-      // Destroy bricks & steel along laser!
+      // Destroy bricks (& steel only when charged >= 50%!)
       const [sc, sr] = this.worldToSub(cx, cz);
       const cell = this.getSub(sc, sr);
-      if (cell === SUB_BRICK || cell === SUB_STEEL) {
+      if (cell === SUB_BRICK || (cell === SUB_STEEL && chargeFrac >= 0.5)) {
         this.setSub(sc, sr, SUB_EMPTY);
         this._spawnBlockDebris(cx, cz, cell === SUB_STEEL);
+      } else if (cell === SUB_STEEL) {
+        break;
       }
       // Hit barrels
       for (const b of this.barrels) {
@@ -2258,16 +2312,16 @@ export class BattleCityGame {
           this._explodeBarrel(b, p);
         }
       }
-      // Hit enemies (piercing! LONGSHOT CRITICAL HIT at ≥7.5 tiles!)
+      // Charge-Scaled Rail Damage: 14 uncharged -> up to 130 MAX 3.5s Charge!
+      const lDmg = isMax ? 130 : isUncharged ? 14 : Math.round(18 + chargeFrac * 84);
       for (const e of this.enemies) {
-        if (e.alive && !hitEnemies.has(e) && Math.hypot(cx - e.x, cz - e.z) < e.radius + 0.22) {
+        if (e.alive && !hitEnemies.has(e) && Math.hypot(cx - e.x, cz - e.z) < e.radius + (isMax ? 0.34 : 0.22)) {
           hitEnemies.add(e);
-          const isLongshot = dist >= 7.5;
-          const isMid = dist >= 4.0;
-          const lDmg = isLongshot ? 58 : isMid ? 34 : 24;
-          if (isLongshot) {
-            this._addFloatPop(e.x, 1.35, e.z, `LONGSHOT CRIT! (${dist.toFixed(1)}m)`, '#e879f9', 16);
-            this._spawnRing(e.x, 0.35, e.z, 2.0, [0.91, 0.47, 0.98], 0.4);
+          if (isMax) {
+            this._addFloatPop(e.x, 1.45, e.z, `MAX RAIL CRIT! -${lDmg}`, '#ffd166', 18);
+            this._spawnRing(e.x, 0.35, e.z, 2.4, [1.0, 0.84, 0.25], 0.48);
+          } else if (isUncharged) {
+            this._addFloatPop(e.x, 1.25, e.z, `UNCHARGED -${lDmg}`, '#94a3b8', 13);
           }
           this._damageEnemy(e, lDmg, p, 'laser', sx, sz);
         }
@@ -2278,12 +2332,12 @@ export class BattleCityGame {
       x: sx, z: sz,
       yaw: Math.atan2(fx, fz),
       length: dist,
-      life: 0.26,
-      maxLife: 0.26,
-      color: [0.92, 0.38, 1.0]
+      life: isMax ? 0.42 : 0.24,
+      maxLife: isMax ? 0.42 : 0.24,
+      color: isMax ? [1.0, 0.84, 0.25] : isUncharged ? [0.72, 0.52, 0.88] : [0.92, 0.38, 1.0]
     });
-    this._addSpark(endX, 0.5, endZ, [1.0, 0.55, 1.0], 0.55);
-    this.shake = Math.max(this.shake, 0.24);
+    this._addSpark(endX, 0.5, endZ, isMax ? [1.0, 0.9, 0.4] : [1.0, 0.55, 1.0], isMax ? 0.8 : 0.45);
+    this.shake = Math.max(this.shake, isMax ? 0.48 : 0.16);
   }
 
   _triggerEMP(p) {
@@ -3168,17 +3222,20 @@ export class BattleCityGame {
           if (!p.alive) continue;
           if (Math.hypot(b.x - p.x, b.z - p.z) < p.radius + 0.22) {
             if (p.parryTimer > 0) {
-              // PERFECT PARRY: reflect shell straight back at ×2 counter damage!
+              // PERFECT PARRY: reflect shell straight back at ×2 counter damage + golden flare animation!
               b.team = 'player';
               b.owner = p;
               b.vx = -b.vx * 1.45;
               b.vz = -b.vz * 1.45;
-              b.dmg = Math.max(3, (b.dmg || 1) * 2);
+              b.dmg = Math.max(24, (b.dmg || 14) * 2);
               b.color = [0.22, 0.96, 1.0];
+              p.parryFlash = 0.45;
               p.empCharge = Math.min(1, p.empCharge + 0.25);
               this.audio.playShieldPing(p.x, p.z);
-              this._spawnRing(p.x, 0.4, p.z, 1.4, [0.22, 0.96, 1.0], 0.35);
-              this._addFloatPop(p.x, 1.15, p.z, 'PARRY! ×2', '#38e8ff', 17);
+              this._spawnRing(p.x, 0.4, p.z, 1.85, [1.0, 0.88, 0.3], 0.42);
+              this._spawnRing(p.x, 0.4, p.z, 1.35, [0.22, 0.96, 1.0], 0.32);
+              this._addFloatPop(p.x, 1.2, p.z, 'PARRY! ×2', '#ffd166', 18);
+              this.shake = Math.max(this.shake, 0.22);
               break;
             }
             b.alive = false;
@@ -3220,10 +3277,10 @@ export class BattleCityGame {
             if (!e.alive) continue;
             const d = Math.hypot(e.x - m.tx, e.z - m.tz);
             if (d < 2.4) {
-              // MORTAR IS HIGHEST DMG: 90 direct center hit, 60 outer splash!
-              const mDmg = d < 1.15 ? 90 : 60;
+              // SKILL SIEGE MORTAR: 115 direct center hit, 75 outer splash!
+              const mDmg = d < 1.15 ? 115 : 75;
               this._damageEnemy(e, mDmg, m.owner, 'mortar', m.tx, m.tz);
-              if (d < 1.15) this._addFloatPop(e.x, 1.35, e.z, 'DIRECT HIT! -90', '#facc15', 16);
+              if (d < 1.15) this._addFloatPop(e.x, 1.35, e.z, 'DIRECT HIT! -115', '#facc15', 16);
             }
           }
           for (const bar of this.barrels) {
@@ -3545,8 +3602,9 @@ export class BattleCityGame {
       const p = this._findNearestPlayer(sv.x, sv.z);
       if (p) {
         const d = Math.hypot(p.x - sv.x, p.z - sv.z);
-        if (d < 3.6) {
-          const pull = (3.6 - d) * 3.8 + 2.5;
+        const pullRad = this.postBossLootTimer > 0 ? 7.5 : 3.6;
+        if (d < pullRad) {
+          const pull = (pullRad - d) * 3.8 + (this.postBossLootTimer > 0 ? 4.8 : 2.5);
           sv.x += ((p.x - sv.x) / (d || 1)) * pull * dt;
           sv.z += ((p.z - sv.z) / (d || 1)) * pull * dt;
         }
@@ -4371,6 +4429,32 @@ export class BattleCityGame {
         });
         r.addPointLight(p.x, 0.8, p.z, 2.6, [0.22, 0.91, 1.0], 0.55);
       }
+      // Special Reactive Parry 3D Animation (counter-rotating cyan-gold deflector rings + pulsing energy stance!)
+      if (!this.hangarActive && p.parryTimer > 0) {
+        const pProg = 1 - Math.min(1, p.parryTimer / 1.25);
+        const pPulse = 1.0 + Math.sin(this.time * 28) * 0.08 + (p.parryFlash > 0 ? 0.25 : 0);
+        const pCol = p.parryFlash > 0 ? [1.0, 0.92, 0.35] : [0.22, 0.96, 1.0];
+        mat4.compose(m, p.x, 0.42, p.z, 0.35, this.time * 9.0, 0.25, 1.25 * pPulse, 0.75, 1.25 * pPulse);
+        r.drawMesh('ring', m, { color: pCol, emissive: pCol, unlit: true, castShadow: false });
+        mat4.compose(m, p.x, 0.56, p.z, -0.35, -this.time * 11.0, -0.25, 1.08 * pPulse, 0.65, 1.08 * pPulse);
+        r.drawMesh('ring', m, { color: [1.0, 0.84, 0.25], emissive: [0.95, 0.72, 0.15], unlit: true, castShadow: false });
+        mat4.compose(m, p.x, 0.05, p.z, 0, p.turretYaw, 0, 1.18 * pPulse, 1.12, 1.18 * pPulse);
+        r.drawMesh('shieldDome', m, { color: pCol, emissive: pCol, alpha: 0.24 + (1 - pProg) * 0.14, unlit: true, noCull: true });
+        r.addPointLight(p.x, 0.95, p.z, 3.4, pCol, 1.1);
+      }
+      // Rail Laser 3.5s Charge Glow Orb at Barrel Tip!
+      if (!this.hangarActive && p.laserCharge > 0) {
+        const cf = clamp(p.laserCharge / 3.5, 0, 1);
+        const lfx = Math.sin(p.turretYaw), lfz = Math.cos(p.turretYaw);
+        const bx = p.x + lfx * 0.88, bz = p.z + lfz * 0.88;
+        const cCol = cf >= 0.92 ? [1.0, 0.86, 0.25] : [0.92, 0.42, 1.0];
+        const orbS = 0.14 + cf * 0.32 + Math.sin(this.time * 24) * 0.04;
+        mat4.compose(m, bx, 0.56, bz, 0, this.time * 10, 0, orbS, orbS, orbS);
+        r.drawMesh('sphere', m, { color: cCol, emissive: cCol, unlit: true, castShadow: false });
+        mat4.compose(m, bx, 0.56, bz, 0, -this.time * 8, 0, (1.15 - cf * 0.65), 0.4, (1.15 - cf * 0.65));
+        r.drawMesh('ring', m, { color: cCol, emissive: cCol, unlit: true, castShadow: false });
+        r.addPointLight(bx, 0.7, bz, 2.5 + cf * 2.5, cCol, 0.8 + cf * 1.2);
+      }
       // Hover glow ring under tank
       if (p.hoverTimer > 0) {
         mat4.compose(m, p.x, 0.08, p.z, 0, this.time * 4, 0, 1.05, 0.4, 1.05);
@@ -4680,10 +4764,64 @@ export class BattleCityGame {
   getSnapshot() {
     return {
       score: this.score,
+      stage: this.stageIndex,
+      mode: this.mode,
       wave: this.survivalWave,
-      players: this.players.map(p => ({ x: +p.x.toFixed(2), z: +p.z.toFixed(2), y: +p.yaw.toFixed(2), hp: p.hp, a: p.alive })),
-      enemies: this.enemies.filter(e => e.alive).map(e => ({ x: +e.x.toFixed(2), z: +e.z.toFixed(2), y: +e.yaw.toFixed(2), t: e.type, hp: e.hp }))
+      players: this.players.map(p => ({
+        x: +p.x.toFixed(2), z: +p.z.toFixed(2), y: +p.yaw.toFixed(2), ty: +p.turretYaw.toFixed(2),
+        hp: p.hp, mhp: p.maxHp, a: p.alive, pr: +(p.parryTimer || 0).toFixed(2), lc: +(p.laserCharge || 0).toFixed(2)
+      })),
+      enemies: this.enemies.filter(e => e.alive).map(e => ({
+        x: +e.x.toFixed(2), z: +e.z.toFixed(2), y: +e.yaw.toFixed(2), t: e.type, hp: e.hp, mhp: e.maxHp,
+        p2: !!e.phase2, tf: +(e.transformTimer || 0).toFixed(2), bn: e.bossName || ''
+      })),
+      bullets: this.bullets.filter(b => b.alive).slice(0, 40).map(b => ({
+        x: +b.x.toFixed(2), z: +b.z.toFixed(2), y: +b.yaw.toFixed(2), tm: b.team === 'player' ? 1 : 0
+      }))
     };
+  }
+
+  applySnapshot(snap) {
+    if (!snap) return;
+    if (typeof snap.score === 'number') this.score = snap.score;
+    if (Array.isArray(snap.players)) {
+      snap.players.forEach((sp, i) => {
+        const p = this.players[i];
+        if (!p) return;
+        p.x = lerp(p.x, sp.x, 0.55);
+        p.z = lerp(p.z, sp.z, 0.55);
+        p.yaw = sp.y;
+        if (typeof sp.ty === 'number') p.turretYaw = sp.ty;
+        p.hp = sp.hp;
+        if (sp.mhp) p.maxHp = sp.mhp;
+        p.alive = !!sp.a;
+        p.parryTimer = sp.pr || 0;
+        p.laserCharge = sp.lc || 0;
+      });
+    }
+    if (Array.isArray(snap.enemies)) {
+      // Sync enemy positions & boss transform phase on Guest screen
+      while (this.enemies.length < snap.enemies.length) {
+        const se = snap.enemies[this.enemies.length];
+        this._spawnEnemyDirect(se.t || 'scout', se.x, se.z, false, se.t === 'boss' ? this.stageBossSpec : null);
+      }
+      for (let i = 0; i < this.enemies.length; i++) {
+        const se = snap.enemies[i];
+        const e = this.enemies[i];
+        if (!se) { e.alive = false; continue; }
+        e.alive = true;
+        e.x = lerp(e.x, se.x, 0.55);
+        e.z = lerp(e.z, se.z, 0.55);
+        e.yaw = se.y;
+        e.hp = se.hp;
+        if (se.mhp) e.maxHp = se.mhp;
+        e.phase2 = !!se.p2;
+        e.transformTimer = se.tf || 0;
+      }
+    }
+    if (snap.mode === 'clear' && this.mode !== 'clear') {
+      this._finishStageClear();
+    }
   }
 
   _drawTank(x, z, yaw, turretYaw, pitch, roll, recoil, treadOffset, opts) {
@@ -4980,6 +5118,7 @@ export class BattleCityGame {
         this.ui.renderAimReticle(curOk && impOk ? {
           cx, cy, ix, iy, locked, state, tag, tagColor,
           recoil: Math.min(1, p0.recoil || 0),
+          laserCharge: clamp((p0.laserCharge || 0) / 3.5, 0, 1),
           degLag: Math.round(((p0.aimLag || 0) * 180) / Math.PI)
         } : null);
       } else {

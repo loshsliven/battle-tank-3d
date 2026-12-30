@@ -5,13 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="description" content="Defense Budget — Tactical toy-diorama tank defense with destructible fortresses, unhinged bosses, mouse-aimed turrets, and questionable municipal spending." />
   <title>DEFENSE BUDGET — Tactical Tank Satire</title>
-  <link rel="stylesheet" href="./styles.css?v=48" />
+  <link rel="stylesheet" href="./styles.css?v=49" />
 </head>
 <body>
   <div id="app">
     <canvas id="game-canvas"></canvas>
     <div id="vignette"></div>
     <div id="screen-flash"></div>
+
+    <!-- Online Co-op Shared Presence & Ready Check Bar (visible in Lobby, Hangar & Victory!) -->
+    <div id="coop-presence-bar" class="coop-presence-bar hidden">
+      <div class="coop-status-list">
+        <div class="coop-peer-line" id="coop-p1-status"><strong>P1 (HOST)</strong> · In Lobby</div>
+        <div class="coop-peer-line" id="coop-p2-status"><strong>P2 (GUEST)</strong> · In Lobby</div>
+      </div>
+      <button type="button" id="btn-coop-ready" class="coop-ready-btn">▶ PRESS READY</button>
+    </div>
 
     <!-- Split-Screen 2P Divider & Labels -->
     <div id="split-divider" class="split-divider hidden">
@@ -597,12 +606,12 @@
         <div class="dossier-inner">
         <div class="help-header">
           <div>
-            <div class="eyebrow left">STEAM P2P + DATAGRAM RELAY READY</div>
+            <div class="eyebrow left">CLOUDFLARE DURABLE OBJECTS · LIVE ONLINE CO-OP</div>
             <h2 class="help-title">ONLINE CO-OP LOBBY</h2>
           </div>
           <button id="btn-online-close" class="icon-btn close-btn" type="button">✕</button>
         </div>
-        <p class="online-desc">Host-authoritative P2P lobby prototype using live cross-tab <code>BroadcastChannel</code> transport in the browser—ready to drop directly onto <code>ISteamNetworkingSockets</code> on Steam (zero dedicated server cost, independent cameras per player).</p>
+        <p class="online-desc">Play co-op online with a friend anywhere! Host creates a 4-letter code, Guest joins, both players can shop in the <strong>Hangar</strong> (seeing what each other is doing live), and press <strong>READY</strong> to deploy together!</p>
         <div class="online-grid">
           <div class="guide-box">
             <div class="guide-head">HOST A MATCH</div>
@@ -610,7 +619,10 @@
             <div class="net-code-box hidden" id="net-host-code-wrap">
               <span>CODE:</span> <strong id="net-host-code">----</strong>
             </div>
-            <button id="btn-net-start" class="btn-secondary small hidden" type="button" style="margin-top:10px;">▶ DEPLOY SQUAD</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+              <button id="btn-net-start" class="btn-secondary small hidden" type="button">▶ DEPLOY NOW</button>
+              <button id="btn-net-hangar" class="btn-ghost small" type="button">🛠 OPEN HANGAR</button>
+            </div>
           </div>
           <div class="guide-box">
             <div class="guide-head">JOIN WITH CODE</div>
@@ -698,6 +710,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=48"></script>
+  <script type="module" src="./src/main.js?v=49"></script>
 </body>
 </html>

@@ -2,14 +2,20 @@
   "displayName": "DEFENSE BUDGET (battle-tank-3d)",
   "tagline": "800 billion for ONE tank — Steam-quality toy-diorama 3D tank defense",
   "status": "In Progress",
-  "phase": "Build ?v=48 · Beta Testing Ground + Bilingual Feedback Live",
+  "phase": "Build ?v=49 · Online Co-op Relay + Skill Weapons + Bilingual Feedback",
   "accentColor": "#f59e0b",
   "links": [
     {
       "category": "Live Website",
       "label": "Cloudflare Pages Beta Testing Ground (battle-tank-3d.pages.dev)",
       "url": "https://battle-tank-3d.pages.dev",
-      "note": "Auto-deployed from GitHub main — flat 29×17 widescreen arena, 25% slower pace, rechargeable Blink, transforming bosses, side-rail powerups & EN/BG feedback."
+      "note": "Auto-deployed from GitHub main — online 2P co-op (Durable Objects), shared Hangar Ready check, post-boss loot window, skill-scaled weapons (Mines 135, Mortar 115, 3.5s Charge Laser 14->130), 3D Parry animation & EN/BG feedback."
+    },
+    {
+      "category": "Cloudflare Worker",
+      "label": "Online Co-op WebSocket Relay (battle-tank-coop.loshkotel.workers.dev)",
+      "url": "https://battle-tank-coop.loshkotel.workers.dev/health",
+      "note": "Cloudflare Durable Object LobbyRoom WebSocket relay powering real-time 2-player online co-op, live Hangar activity status, and Ready checks."
     },
     {
       "category": "Dashboard",
@@ -241,10 +247,11 @@
         },
         {
           "id": "coop-p2p",
-          "title": "#16 Split-Screen & Online Co-op P2P Relay (4/10)",
-          "status": "pending",
+          "title": "#16 Split-Screen & Online Co-op Durable Object Relay (8/10)",
+          "status": "in_progress",
           "owner": "Antigravity",
-          "priority": "P1"
+          "priority": "P1",
+          "notes": "Live Cloudflare Durable Object WebSocket relay deployed (battle-tank-coop.loshkotel.workers.dev) with 4-letter rooms, shared Hangar activity status, and dual Ready check."
         },
         {
           "id": "steamworks-a11y",

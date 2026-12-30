@@ -22,14 +22,14 @@ export const POWERUP_DEFS = {
 };
 
 export const WEAPONS = [
-  { id: 'spread',  slot: 1, name: 'SCATTER',  icon: '🔱', color: '#fb923c', maxAmmo: 10, regenSec: 3.4,  cd: 0.42, dmgLabel: '12×3',  trait: '2× RICOCHET',     desc: '3-pellet ricochet volley (12 dmg each, bounces twice around corners!)' },
-  { id: 'laser',   slot: 2, name: 'LASER',    icon: '⚡', color: '#e879f9', maxAmmo: 3,  regenSec: 18.0, cd: 0.68, dmgLabel: '24→58', trait: 'LONGSHOT CRIT',   desc: 'Limited 3-shot rail beam — pierces steel & deals 58 CRIT from ≥7.5 tiles!' },
-  { id: 'missile', slot: 3, name: 'ROCKETS',  icon: '🚀', color: '#f87171', maxAmmo: 6,  regenSec: 4.8,  cd: 0.55, dmgLabel: '22×2',  trait: 'AUTO-TRACK',      desc: 'Twin homing rockets (22 dmg each — locks onto fast Interceptors & Convoys!)' },
-  { id: 'mortar',  slot: 4, name: 'MORTAR',   icon: '💣', color: '#facc15', maxAmmo: 4,  regenSec: 6.5,  cd: 0.85, dmgLabel: '90 AoE',trait: 'HEAVY SIEGE',     desc: 'HIGHEST DMG (90 center / 60 splash)! Slow lobbed bomb — craters & shatters walls!' },
-  { id: 'flame',   slot: 5, name: 'FLAME',    icon: '🔥', color: '#ff6b35', maxAmmo: 14, regenSec: 1.8,  cd: 0.18, dmgLabel: '8/hit', trait: 'BURN + MELT',     desc: 'Close-range napalm cone — burns forests, melts ice & primes Thermal Shock!' },
-  { id: 'cryo',    slot: 6, name: 'CRYO',     icon: '❄️', color: '#38e8ff', maxAmmo: 8,  regenSec: 3.8,  cd: 0.45, dmgLabel: '12',    trait: '3 SLOW → 1s FREEZE', desc: 'First 3 hits slow enemies; 4th hit freezes solid for 1.0s! Also builds Ice Bridges!' },
-  { id: 'tesla',   slot: 7, name: 'TESLA',    icon: '🌩️', color: '#a78bfa', maxAmmo: 5,  regenSec: 4.8,  cd: 0.58, dmgLabel: '18',    trait: 'SHIELD-BREAKER',  desc: 'Chains 4 targets (28 on water), cracks Shieldbearers & stuns 0.65s!' },
-  { id: 'mines',   slot: 8, name: 'MINES',    icon: '🎯', color: '#4ade80', maxAmmo: 5,  regenSec: 5.5,  cd: 0.50, dmgLabel: '55',    trait: 'AMBUSH TRAP',     desc: 'Proximity trap (55 dmg) — punishes flankers, Convoys & chasing Bosses!' }
+  { id: 'spread',  slot: 1, name: 'SCATTER',  icon: '🔱', color: '#fb923c', maxAmmo: 10, regenSec: 3.4,  cd: 0.42, dmgLabel: '10×3',   trait: '2× RICOCHET',      desc: '3-pellet ricochet volley (10 dmg each, bounces twice around corners!)' },
+  { id: 'laser',   slot: 2, name: 'LASER',    icon: '⚡', color: '#e879f9', maxAmmo: 3,  regenSec: 16.0, cd: 0.68, dmgLabel: '14→130', trait: '3.5s HOLD CHARGE', desc: 'HOLD fire up to 3.5s for 130 DMG piercing rail beam! Uncharged tap deals only 14 dmg.' },
+  { id: 'missile', slot: 3, name: 'ROCKETS',  icon: '🚀', color: '#f87171', maxAmmo: 6,  regenSec: 4.8,  cd: 0.55, dmgLabel: '20×2',   trait: 'AUTO-TRACK',       desc: 'Twin homing rockets (20 dmg each — locks onto fast Interceptors & Convoys!)' },
+  { id: 'mortar',  slot: 4, name: 'MORTAR',   icon: '💣', color: '#facc15', maxAmmo: 4,  regenSec: 6.5,  cd: 0.85, dmgLabel: '115 AoE',trait: 'HEAVY SIEGE',      desc: 'SKILL SIEGE (115 center / 75 splash)! Slow arcing lob — craters & shatters walls!' },
+  { id: 'flame',   slot: 5, name: 'FLAME',    icon: '🔥', color: '#ff6b35', maxAmmo: 14, regenSec: 1.8,  cd: 0.18, dmgLabel: '7/hit',  trait: 'BURN + MELT',      desc: 'Close-range napalm cone — burns forests, melts ice & primes Thermal Shock!' },
+  { id: 'cryo',    slot: 6, name: 'CRYO',     icon: '❄️', color: '#38e8ff', maxAmmo: 8,  regenSec: 3.8,  cd: 0.45, dmgLabel: '12',     trait: '3 SLOW → FREEZE',  desc: 'First 3 hits slow enemies; 4th hit freezes solid for 1.0s! Also builds Ice Bridges!' },
+  { id: 'tesla',   slot: 7, name: 'TESLA',    icon: '🌩️', color: '#a78bfa', maxAmmo: 5,  regenSec: 4.8,  cd: 0.58, dmgLabel: '18',     trait: 'SHIELD-BREAKER',   desc: 'Chains 4 targets (28 on water), cracks Shieldbearers & stuns 0.65s!' },
+  { id: 'mines',   slot: 8, name: 'MINES',    icon: '🎯', color: '#4ade80', maxAmmo: 5,  regenSec: 5.5,  cd: 0.50, dmgLabel: '135',    trait: 'MAX DMG TRAP',     desc: 'HIGHEST DMG (135)! Tactical proximity trap — bait bosses & flankers for massive damage!' }
 ];
 
 export const POWERUP_IDS = Object.keys(POWERUP_DEFS);

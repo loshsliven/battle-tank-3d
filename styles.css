@@ -745,6 +745,95 @@ html, body {
   flex-wrap: wrap;
 }
 
+/* Online Co-op Shared Hangar Presence & Ready Check Bar */
+.coop-presence-bar {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: rgba(10, 14, 24, 0.94);
+  backdrop-filter: blur(10px);
+  border: 1.5px solid rgba(56, 232, 255, 0.55);
+  border-radius: 14px;
+  padding: 8px 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), 0 0 22px rgba(56, 232, 255, 0.25);
+}
+.coop-status-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+.coop-peer-line strong { color: #fff; }
+.coop-rdy {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.2);
+  color: #cbd5e1;
+}
+.coop-rdy.on {
+  background: rgba(74, 222, 128, 0.22);
+  color: #4ade80;
+  border: 1px solid rgba(74, 222, 128, 0.55);
+}
+.coop-ready-btn {
+  background: linear-gradient(135deg, #ffc857, #f59e0b);
+  color: #0b0e16;
+  border: 1.5px solid #fff3c4;
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-weight: 950;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.coop-ready-btn.is-ready {
+  background: linear-gradient(135deg, #4ade80, #16a34a);
+  color: #04130a;
+  border-color: #bbf7d0;
+}
+
+/* Minimal Non-Obstructive Tactical Aim Sight */
+.aim-cursor.minimal {
+  width: 14px !important;
+  height: 14px !important;
+  opacity: 0.82;
+}
+.aim-cursor.minimal .ac-b {
+  display: none !important;
+}
+.aim-cursor.minimal .ac-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #38e8ff;
+  box-shadow: 0 0 8px #38e8ff;
+}
+.aim-impact.minimal {
+  width: 20px !important;
+  height: 20px !important;
+  border: 1.5px solid rgba(56, 232, 255, 0.72);
+  border-radius: 50%;
+  background: transparent;
+  transition: transform 0.08s ease;
+}
+.aim-impact.minimal.charging {
+  width: 28px !important;
+  height: 28px !important;
+  border-width: 2.5px;
+  box-shadow: 0 0 14px rgba(232, 121, 249, 0.7);
+}
+
 /* ===== OVERLAYS ===== */
 .overlay {
   position: absolute;

@@ -5,14 +5,14 @@ import { Renderer3D } from './renderer.js?v=47';
 import { registerAllModels } from './models.js?v=47';
 import { preloadCC0Models } from './gltf.js?v=38';
 import { SoundEngine, SOUND_PACKS, SFX_CATEGORIES } from './audio.js?v=28';
-import { STAGES, POWERUP_DEFS, ENEMY_SPECS, WEAPONS } from './levels.js?v=47';
-import { BattleCityGame } from './game.js?v=47';
+import { STAGES, POWERUP_DEFS, ENEMY_SPECS, WEAPONS } from './levels.js?v=49';
+import { BattleCityGame } from './game.js?v=49';
 import { KeybindManager, ACTIONS, GLOBAL_ACTIONS, formatKeyCode } from './keybinds.js?v=41';
 import { GarageManager, PAINT_JOBS, SPRAY_PATTERNS, TOPPERS, CHASSIS_KITS, TRACK_KITS, ARMOR_KITS, TURRET_KITS, BARREL_STYLES, UPGRADE_DEFS, BLINK_COST, MAX_BLINK_CHARGES } from './garage.js?v=45';
 import { getWeaponSvg } from './weaponIcons.js?v=39';
 import { MapEditor } from './editor.js?v=14';
 import { CAMPAIGN_MISSIONS, ProgressManager, formatTime } from './campaign.js?v=14';
-import { NetworkAdapter } from './net.js?v=14';
+import { NetworkAdapter } from './net.js?v=49';
 import { CHARACTERS, getPortraitSvg } from './characters.js?v=14';
 
 class InputManager {
@@ -666,32 +666,36 @@ class UIController {
     const cw = window.innerWidth || 1, ch = window.innerHeight || 1;
     if (svg) svg.setAttribute('viewBox', `0 0 ${cw} ${ch}`);
     const spread = 1 + (aim.recoil || 0) * 0.42;
+    // Minimal, non-obstructive tactical sight: tiny cursor dot + barrel-alignment ring (zero text clutter!)
     if (cur) {
-      cur.className = `aim-cursor ${aim.state}`;
+      cur.className = `aim-cursor minimal ${aim.state}`;
       cur.style.left = `${aim.cx}px`;
       cur.style.top = `${aim.cy}px`;
-      cur.style.transform = `translate(-50%, -50%) scale(${spread.toFixed(2)})`;
+      cur.style.transform = `translate(-50%, -50%) scale(${(1 + (aim.recoil || 0) * 0.25).toFixed(2)})`;
     }
     if (imp) {
-      imp.className = `aim-impact ${aim.state}`;
+      const ch = aim.laserCharge || 0;
+      imp.className = `aim-impact minimal ${aim.state}${ch > 0 ? ' charging' : ''}`;
       imp.style.left = `${aim.ix}px`;
       imp.style.top = `${aim.iy}px`;
+      imp.style.borderColor = ch >= 0.92 ? '#ffd166' : (ch > 0 ? '#e879f9' : aim.tagColor);
     }
     if (tag) {
-      tag.textContent = (!aim.locked && aim.state === 'slew' && aim.degLag > 5) ? `SLEW ${aim.degLag}°` : aim.tag;
-      tag.style.color = aim.tagColor;
-      tag.style.borderColor = aim.tagColor;
+      // Only show compact tag when charging Rail Laser (or enemy weakness hit) — never clutter empty space!
+      const ch = aim.laserCharge || 0;
+      if (ch > 0) {
+        const pct = Math.round(ch * 100);
+        tag.textContent = pct >= 95 ? '⚡ MAX 130' : `⚡ ${pct}%`;
+        tag.style.color = pct >= 95 ? '#ffd166' : '#e879f9';
+        tag.style.borderColor = pct >= 95 ? '#ffd166' : '#e879f9';
+        tag.style.display = 'inline-block';
+      } else {
+        tag.style.display = 'none';
+      }
     }
     if (line) {
-      const dist = Math.hypot(aim.cx - aim.ix, aim.cy - aim.iy);
-      if (dist > 14 && !aim.locked) {
-        line.setAttribute('x1', aim.ix); line.setAttribute('y1', aim.iy);
-        line.setAttribute('x2', aim.cx); line.setAttribute('y2', aim.cy);
-        line.setAttribute('stroke', aim.tagColor);
-        line.setAttribute('opacity', '0.78');
-      } else {
-        line.setAttribute('opacity', '0');
-      }
+      // Keep slew line completely off so it never obstructs action
+      line.setAttribute('opacity', '0');
     }
   }
 }
@@ -742,25 +746,62 @@ function boot() {
   window.addEventListener('gamepaddisconnected', syncPadBadge);
   syncPadBadge();
 
-  // ===== Online Co-op Lobby (Steam P2P + Relay Prototype) =====
+  // ===== Online Co-op Lobby (Cloudflare Durable Object WebSocket Relay + Shared Hangar + Ready Check!) =====
   const onlineOverlay = document.getElementById('online-overlay');
   const netStatusEl = document.getElementById('net-status');
   const netPeersEl = document.getElementById('net-peers');
   const hostCodeWrap = document.getElementById('net-host-code-wrap');
   const hostCodeEl = document.getElementById('net-host-code');
   const netStartBtn = document.getElementById('btn-net-start');
+  const coopBar = document.getElementById('coop-presence-bar');
+  const coopP1Status = document.getElementById('coop-p1-status');
+  const coopP2Status = document.getElementById('coop-p2-status');
+  const coopReadyBtn = document.getElementById('btn-coop-ready');
 
   net.onStatusChange = (text, role, code, peers) => {
     netStatusEl.textContent = text;
-    netPeersEl.textContent = peers.length ? `SQUAD (${peers.length}): ${peers.join(' · ')}` : '';
+    netPeersEl.textContent = peers.length ? `SQUAD (${peers.length}/2): ${peers.join(' · ')}` : '';
     hostCodeWrap.classList.toggle('hidden', role !== 'host');
-    netStartBtn.classList.toggle('hidden', role !== 'host');
+    netStartBtn.classList.toggle('hidden', role !== 'host' || peers.length < 2);
     if (role === 'host') hostCodeEl.textContent = code;
+  };
+  net.onPresenceChange = (pr) => {
+    if (!coopBar) return;
+    const show = pr.online && game.mode !== 'playing';
+    coopBar.classList.toggle('hidden', !show);
+    if (!pr.online) return;
+    const p1Act = pr.role === 'host' ? pr.localActivity : pr.remoteActivity;
+    const p2Act = pr.role === 'client' ? pr.localActivity : pr.remoteActivity;
+    const p1Rdy = pr.role === 'host' ? pr.localReady : pr.remoteReady;
+    const p2Rdy = pr.role === 'client' ? pr.localReady : pr.remoteReady;
+    if (coopP1Status) coopP1Status.innerHTML = `<strong>P1 (HOST)</strong> · ${p1Act} <span class="coop-rdy ${p1Rdy ? 'on' : ''}">${p1Rdy ? '✓ READY' : 'PREPARING'}</span>`;
+    if (coopP2Status) coopP2Status.innerHTML = `<strong>P2 (GUEST)</strong> · ${p2Act} <span class="coop-rdy ${p2Rdy ? 'on' : ''}">${p2Rdy ? '✓ READY' : 'PREPARING'}</span>`;
+    if (coopReadyBtn) {
+      coopReadyBtn.textContent = pr.localReady ? '✓ READY! (WAITING...)' : '▶ PRESS READY';
+      coopReadyBtn.classList.toggle('is-ready', !!pr.localReady);
+    }
+  };
+  net.onBothReady = (stageIdx) => {
+    if (net.role === 'host') {
+      const targetStage = game.mode === 'clear' ? (game.stageIndex + 1) % STAGES.length : (stageIdx || selectedStage);
+      net.startMatch(targetStage, 'campaign');
+    }
   };
   net.onStartMatch = (stageIdx, mode) => {
     onlineOverlay.classList.add('hidden');
+    document.getElementById('garage-overlay')?.classList.add('hidden');
+    game.hangarActive = false;
+    coopBar?.classList.add('hidden');
     game.splitScreen = false;
     game.startGame(2, stageIdx, mode);
+  };
+  net.onSnapshot = (snap) => {
+    if (net.role === 'client') {
+      game.applySnapshot(snap);
+      if (snap && snap.mode === 'clear') {
+        net.sendActivity('Victory Debrief');
+      }
+    }
   };
   document.getElementById('btn-online-close').addEventListener('click', () => {
     onlineOverlay.classList.add('hidden');
@@ -776,10 +817,22 @@ function boot() {
     audio.playMenuConfirm();
     net.joinLobby(document.getElementById('net-join-input').value);
   });
+  document.getElementById('btn-net-hangar')?.addEventListener('click', () => {
+    audio.unlock();
+    onlineOverlay.classList.add('hidden');
+    openGarage('title');
+    net.sendActivity('In Hangar · Customizing');
+  });
   netStartBtn.addEventListener('click', () => {
     audio.unlock();
     audio.playMenuConfirm();
     net.startMatch(selectedStage, 'campaign');
+  });
+  coopReadyBtn?.addEventListener('click', () => {
+    audio.unlock();
+    audio.playMenuConfirm();
+    const nextIdx = game.mode === 'clear' ? (game.stageIndex + 1) % STAGES.length : selectedStage;
+    net.setReady(!net.localReady, nextIdx);
   });
 
   // Global first-gesture audio auto-unlock so sound ALWAYS plays immediately!
@@ -887,6 +940,8 @@ function boot() {
           audio.unlock(); audio.playMenuMove();
           activeGarTab = btn.dataset.tab;
           inspectedId = null;
+          const tObj = ARMORY_TABS.find(x => x.id === activeGarTab);
+          if (net && net.isOnlineCoop()) net.sendActivity(`In Hangar · ${tObj ? tObj.label : activeGarTab}`);
           renderGarage();
         });
       });
@@ -1045,13 +1100,24 @@ function boot() {
     ui.el.title.classList.add('hidden');
     ui.el.clear.classList.add('hidden');
     garageOverlay.classList.remove('hidden');
+    if (net && net.isOnlineCoop()) {
+      const tObj = ARMORY_TABS.find(x => x.id === activeGarTab);
+      net.sendActivity(`In Hangar · ${tObj ? tObj.label : 'Customizing'}`);
+    }
     renderGarage();
   }
   function closeGarage() {
     game.hangarActive = false;
     garageOverlay.classList.add('hidden');
-    if (returnFromGarageTo === 'clear') ui.setScreen('clear');
-    else ui.setScreen('title');
+    if (returnFromGarageTo === 'clear') {
+      ui.setScreen('clear');
+      if (net && net.isOnlineCoop()) net.sendActivity('Victory Debrief');
+    } else if (net && net.isOnlineCoop()) {
+      onlineOverlay.classList.remove('hidden');
+      net.sendActivity('In Lobby');
+    } else {
+      ui.setScreen('title');
+    }
   }
   garage.onChange(() => renderGarage());
   document.getElementById('btn-garage-close').addEventListener('click', closeGarage);
