@@ -831,18 +831,18 @@ html, body {
 /* Live Chaos Deathmatch Mini-Scoreboard — sits inline at top center (ZERO double-bar overlap!) */
 .dm-live-bar {
   position: absolute;
-  top: 6px;
+  top: 44px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 15;
   display: flex;
   align-items: center;
-  gap: 8px;
-  background: rgba(10, 14, 24, 0.86);
+  gap: 7px;
+  background: rgba(10, 14, 24, 0.82);
   backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 200, 87, 0.45);
+  border: 1px solid rgba(255, 200, 87, 0.42);
   border-radius: 999px;
-  padding: 3px 12px;
+  padding: 3px 11px;
   pointer-events: none;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
 }

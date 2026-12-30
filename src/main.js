@@ -6,7 +6,7 @@ import { registerAllModels } from './models.js?v=47';
 import { preloadCC0Models } from './gltf.js?v=38';
 import { SoundEngine, SOUND_PACKS, SFX_CATEGORIES } from './audio.js?v=50';
 import { STAGES, POWERUP_DEFS, ENEMY_SPECS, WEAPONS, DEATHMATCH_MAPS } from './levels.js?v=51';
-import { BattleCityGame } from './game.js?v=58';
+import { BattleCityGame } from './game.js?v=59';
 import { KeybindManager, ACTIONS, GLOBAL_ACTIONS, formatKeyCode } from './keybinds.js?v=50';
 import { GarageManager, PAINT_JOBS, SPRAY_PATTERNS, TOPPERS, CHASSIS_KITS, TRACK_KITS, ARMOR_KITS, TURRET_KITS, BARREL_STYLES, UPGRADE_DEFS, BLINK_COST, MAX_BLINK_CHARGES } from './garage.js?v=45';
 import { getWeaponSvg } from './weaponIcons.js?v=39';
@@ -579,7 +579,7 @@ class UIController {
         if (pillsEl) {
           pillsEl.innerHTML = game.players.map((pl) => {
             const isLead = topScore > 0 && (pl.dmScore || 0) === topScore;
-            const bty = (pl.streak || 0) >= 3 ? '👑' : '';
+            const bty = isLead ? '👑' : '';
             return `<span class="dm-pill${isLead ? ' leader' : ''}" style="border-color:${pl.colorHex || '#ffd166'}">${bty}${pl.name}: ${pl.dmScore || 0}</span>`;
           }).join('');
         }
@@ -591,17 +591,19 @@ class UIController {
       }
     }
 
-    // HQ pill
-    if (!game.hqAlive) {
-      this.el.hqStatus.className = 'hq-pill danger';
-      this.el.hqText.textContent = 'BASE LOST';
-    } else if (game.fortressTimer > 0) {
-      this.el.hqStatus.className = 'hq-pill fortified';
-      this.el.hqText.textContent = `STEEL ${Math.ceil(game.fortressTimer)}S`;
-    } else {
-      const threat = game.enemies.some(e => e.alive && Math.hypot(e.x, e.z - 6) < 3.6);
-      this.el.hqStatus.className = threat ? 'hq-pill danger' : 'hq-pill';
-      this.el.hqText.textContent = threat ? 'HQ UNDER FIRE' : 'BASE SECURE';
+    // HQ pill (hidden in Chaos Deathmatch — no bunker in PVP!)
+    if (!isDm) {
+      if (!game.hqAlive) {
+        this.el.hqStatus.className = 'hq-pill danger';
+        this.el.hqText.textContent = 'BASE LOST';
+      } else if (game.fortressTimer > 0) {
+        this.el.hqStatus.className = 'hq-pill fortified';
+        this.el.hqText.textContent = `STEEL ${Math.ceil(game.fortressTimer)}S`;
+      } else {
+        const threat = game.enemies.some(e => e.alive && Math.hypot(e.x, e.z - 6) < 3.6);
+        this.el.hqStatus.className = threat ? 'hq-pill danger' : 'hq-pill';
+        this.el.hqText.textContent = threat ? 'HQ UNDER FIRE' : 'BASE SECURE';
+      }
     }
 
     // Active Power-ups Strip

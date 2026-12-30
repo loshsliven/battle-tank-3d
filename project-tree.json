@@ -2,7 +2,7 @@
   "displayName": "DEFENSE BUDGET (battle-tank-3d)",
   "tagline": "800 billion for ONE tank — Steam-quality toy-diorama 3D tank defense",
   "status": "In Progress",
-  "phase": "Build ?v=58 · Live Online Presence, Open Rooms, Invite Links, 3-2-1 Countdown & Leader Crown",
+  "phase": "Build ?v=59 · Fixed 24s Deathmatch/Survival Obstacle Regen Crash (setTileSubs) & Deathmatch HUD Cleanup",
   "accentColor": "#f59e0b",
   "links": [
     {

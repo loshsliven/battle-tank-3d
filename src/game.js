@@ -910,6 +910,14 @@ export class BattleCityGame {
     this.subHp[idx] = val === SUB_CONCRETE ? 2 : val === SUB_EMPTY ? 0 : 1;
   }
 
+  setTileSubs(c, r, val) {
+    for (let sr = 0; sr < 2; sr++) {
+      for (let sc = 0; sc < 2; sc++) {
+        this.setSub(c * 2 + sc, r * 2 + sr, val);
+      }
+    }
+  }
+
   _damageSubTile(sc, sr, dmg = 1, canBreakSteel = false) {
     const cell = this.getSub(sc, sr);
     if (cell === SUB_EMPTY) return false;
