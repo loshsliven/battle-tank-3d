@@ -10,7 +10,6 @@ import { BattleCityGame } from './game.js?v=51';
 import { KeybindManager, ACTIONS, GLOBAL_ACTIONS, formatKeyCode } from './keybinds.js?v=50';
 import { GarageManager, PAINT_JOBS, SPRAY_PATTERNS, TOPPERS, CHASSIS_KITS, TRACK_KITS, ARMOR_KITS, TURRET_KITS, BARREL_STYLES, UPGRADE_DEFS, BLINK_COST, MAX_BLINK_CHARGES } from './garage.js?v=45';
 import { getWeaponSvg } from './weaponIcons.js?v=39';
-import { MapEditor } from './editor.js?v=14';
 import { CAMPAIGN_MISSIONS, ProgressManager, formatTime } from './campaign.js?v=14';
 import { NetworkAdapter } from './net.js?v=51';
 import { CHARACTERS, getPortraitSvg } from './characters.js?v=14';
@@ -1227,11 +1226,6 @@ function boot() {
   document.getElementById('btn-clear-garage').addEventListener('click', () => openGarage('clear'));
   syncWallet();
 
-  // ===== In-Game 17×17 Map Editor =====
-  const editor = new MapEditor(document.getElementById('editor-overlay'), (customStageObj) => {
-    game.playCustomStage(customStageObj);
-  });
-
   // ===== Controls & How-to-Play Modal Logic =====
   let helpOpen = false;
   let resumeAfterHelp = false;
@@ -1640,15 +1634,10 @@ function boot() {
     } else if (action === '1p') {
       game.splitScreen = false;
       game.startGame(1, selectedStage, 'campaign');
-    } else if (action === '2p') {
-      game.splitScreen = true;
-      if (game.camMode < 2) game.setCameraMode(2); // Split-screen shines in 3RD-PERSON chase!
-      game.startGame(2, selectedStage, 'campaign');
     } else if (action === 'online') {
       ui.el.title.classList.add('hidden');
       onlineOverlay.classList.remove('hidden');
     } else if (action === 'garage') openGarage('title');
-    else if (action === 'editor') editor.open();
     else if (action === 'view') {
       game.cycleCamera();
       syncNesMenu();
@@ -1823,48 +1812,119 @@ function boot() {
     bindTouch('touch-emp', 'touchEmp');
   }
 
-  // ===== Bilingual (EN / БГ Cyrillic) Beta Tester Feedback Modal =====
+  // ===== Fullscreen Mode Toggle (Title, HUD & Pause) =====
+  const syncFullscreenLabels = () => {
+    const isFs = !!document.fullscreenElement;
+    document.querySelectorAll('.js-fs-label').forEach(el => {
+      el.textContent = isFs ? 'EXIT FULLSCREEN' : 'FULLSCREEN';
+    });
+    renderer.resize();
+  };
+  const toggleFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch {}
+  };
+  document.querySelectorAll('.js-toggle-fullscreen').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleFullscreen();
+    });
+  });
+  document.addEventListener('fullscreenchange', syncFullscreenLabels);
+
+  // ===== Structured Bilingual (EN / БГ Cyrillic) Beta Review Modal =====
   const fbOverlay = document.getElementById('feedback-overlay');
   const fbForm = document.getElementById('feedback-form');
   const fbStatus = document.getElementById('fb-status');
+  const fbTagGrid = document.getElementById('fb-tag-grid');
   let fbLang = localStorage.getItem('db3d_fb_lang') === 'bg' ? 'bg' : 'en';
   let fbRating = 5;
+  let fbPacing = 'good';
+  let fbDiff = 'balanced';
+  const fbSelectedTags = new Set();
   let fbWasPlaying = false;
+
+  const FB_ELEMENTS = [
+    { id: 'aiming',      en: '🎯 Aiming & Controls',     bg: '🎯 Прицелване и управление' },
+    { id: 'speed',       en: '⏱ Game Speed & Pacing',    bg: '⏱ Скорост и темпо' },
+    { id: 'bosses',      en: '🤖 Bosses & Transforms',   bg: '🤖 Босове и трансформации' },
+    { id: 'weapons',     en: '⚡ Weapons & 3.5s Laser',  bg: '⚡ Оръжия и 3.5s Лазер' },
+    { id: 'abilities',   en: '🛡️ Parry & Teleport Blink',bg: '🛡️ Париране и Телепорт' },
+    { id: 'map',         en: '🗺️ Arena & Environment',   bg: '🗺️ Карта и среда' },
+    { id: 'audio',       en: '🔊 Sound & Laser SFX',     bg: '🔊 Звук и ефекти' },
+    { id: 'multiplayer', en: '🤝 Co-op & Deathmatch',    bg: '🤝 Кооп и Deathmatch' },
+    { id: 'visuals',     en: '🎨 Visuals & HUD',         bg: '🎨 Визия и интерфейс' },
+    { id: 'hangar',      en: '🛠 Hangar & Upgrades',     bg: '🛠 Хангар и ъпгрейди' }
+  ];
 
   const FB_COPY = {
     en: {
       title: 'LEAVE FEEDBACK',
-      sub: 'Share your thoughts, balance ideas, boss impressions, or bugs. You can write in English or Bulgarian (Кирилица)!',
+      sub: 'Pick the game elements you want to review, tap quick ratings, and share your thoughts in English or Bulgarian (Кирилица)!',
+      tagsLbl: 'GAME ELEMENTS & ARTIFACTS (SELECT ANY)',
+      pacingLbl: 'GAME SPEED / PACING',
+      diffLbl: 'DIFFICULTY',
+      paceOpts: { slow: 'Too Slow', good: 'Just Right', fast: 'Too Fast' },
+      diffOpts: { easy: 'Too Easy', balanced: 'Balanced', hard: 'Too Hard' },
       nameLbl: 'YOUR NAME / NICKNAME (OPTIONAL)',
       namePh: 'e.g. Alex',
-      catLbl: 'TOPIC',
-      ratingLbl: 'RATING',
-      msgLbl: 'SHARE YOUR THOUGHTS',
-      msgPh: 'What did you enjoy? What felt too fast/slow? Any bugs or boss ideas?',
-      submit: '✉ SEND FEEDBACK',
+      ratingLbl: 'OVERALL RATING',
+      likedLbl: 'WHAT WORKED BEST? (OPTIONAL)',
+      likedPh: 'Favorite weapon, boss transform, laser sound, or moment...',
+      msgLbl: 'WHAT SHOULD BE IMPROVED OR FIXED?',
+      msgPh: 'Write your constructive thoughts, bugs, or ideas here...',
+      submit: '✉ SUBMIT REVIEW',
       sending: 'Sending...',
-      sent: '✓ Thank you! Your feedback was saved.',
-      sentLocal: '✓ Saved locally (Cloudflare KV active on live site).',
-      errEmpty: 'Please write a short message first.',
-      review: 'View All Feedback ↗'
+      sent: '✓ Thank you! Your review was saved.',
+      sentLocal: '✓ Saved locally (cloud review storage active on live site).',
+      errEmpty: 'Please write a short note or highlight what worked best.',
+      review: 'View All Reviews ↗'
     },
     bg: {
       title: 'ОСТАВИ ОТЗИВ',
-      sub: 'Сподели мнението си, идеи за баланс, впечатления от босовете или бъгове. Можеш да пишеш свободно на български (кирилица) или английски!',
+      sub: 'Избери елементите на играта, които оценяваш, дай бърза оценка и сподели мнението си на български (кирилица) или английски!',
+      tagsLbl: 'ЕЛЕМЕНТИ И МЕХАНИКИ (ИЗБЕРИ КОИТО ИСКАШ)',
+      pacingLbl: 'СКОРОСТ / ТЕМПО НА ИГРАТА',
+      diffLbl: 'ТРУДНОСТ',
+      paceOpts: { slow: 'Бавна', good: 'Точно', fast: 'Бърза' },
+      diffOpts: { easy: 'Лесно', balanced: 'Балансирано', hard: 'Трудно' },
       nameLbl: 'ИМЕ / ПРЯКОР (ПО ЖЕЛАНИЕ)',
       namePh: 'напр. Иван',
-      catLbl: 'КАТЕГОРИЯ',
-      ratingLbl: 'ОЦЕНКА',
-      msgLbl: 'СПОДЕЛИ МНЕНИЕТО СИ',
-      msgPh: 'Какво ти хареса? Как е скоростта и управлението? Има ли бъгове или идеи за босовете?',
+      ratingLbl: 'ОБЩА ОЦЕНКА',
+      likedLbl: 'КАКВО ТИ ХАРЕСА НАЙ-МНОГО? (ПО ЖЕЛАНИЕ)',
+      likedPh: 'Любимо оръжие, трансформация на бос, звук или момент...',
+      msgLbl: 'КАКВО ТРЯБВА ДА СЕ ПОДОБРИ ИЛИ ОПРАВИ?',
+      msgPh: 'Напиши градивни бележки, бъгове или идеи тук...',
       submit: '✉ ИЗПРАТИ ОТЗИВ',
       sending: 'Изпращане...',
       sent: '✓ Благодарим! Отзивът ти беше записан успешно.',
       sentLocal: '✓ Записано локално (облачният запис работи на онлайн страницата).',
-      errEmpty: 'Моля, напиши кратко съобщение.',
+      errEmpty: 'Моля, напиши кратък отзив или какво ти е харесало.',
       review: 'Преглед на всички отзиви ↗'
     }
   };
+
+  function renderFbTags() {
+    if (!fbTagGrid) return;
+    fbTagGrid.innerHTML = FB_ELEMENTS.map(el => `
+      <button type="button" class="fb-tag-chip${fbSelectedTags.has(el.id) ? ' on' : ''}" data-fbtag="${el.id}">
+        ${fbLang === 'bg' ? el.bg : el.en}
+      </button>
+    `).join('');
+    fbTagGrid.querySelectorAll('.fb-tag-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.fbtag;
+        if (fbSelectedTags.has(id)) fbSelectedTags.delete(id);
+        else fbSelectedTags.add(id);
+        btn.classList.toggle('on', fbSelectedTags.has(id));
+      });
+    });
+  }
 
   function applyFbLang(lang) {
     fbLang = lang === 'bg' ? 'bg' : 'en';
@@ -1873,19 +1933,33 @@ function boot() {
     const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
     setT('fb-title', c.title);
     setT('fb-subtitle', c.sub);
+    setT('fb-lbl-tags', c.tagsLbl);
+    setT('fb-lbl-pacing', c.pacingLbl);
+    setT('fb-lbl-diff', c.diffLbl);
     setT('fb-lbl-name', c.nameLbl);
-    setT('fb-lbl-cat', c.catLbl);
     setT('fb-lbl-rating', c.ratingLbl);
+    setT('fb-lbl-liked', c.likedLbl);
     setT('fb-lbl-msg', c.msgLbl);
     setT('fb-submit-btn', c.submit);
     setT('fb-review-link', c.review);
     const nameIn = document.getElementById('fb-name');
+    const likedIn = document.getElementById('fb-liked');
     const msgIn = document.getElementById('fb-msg');
     if (nameIn) nameIn.placeholder = c.namePh;
+    if (likedIn) likedIn.placeholder = c.likedPh;
     if (msgIn) msgIn.placeholder = c.msgPh;
+    document.querySelectorAll('#fb-pacing-row .fb-pulse-btn').forEach(b => {
+      b.textContent = c.paceOpts[b.dataset.pace] || b.dataset.pace;
+      b.classList.toggle('active', b.dataset.pace === fbPacing);
+    });
+    document.querySelectorAll('#fb-diff-row .fb-pulse-btn').forEach(b => {
+      b.textContent = c.diffOpts[b.dataset.diff] || b.dataset.diff;
+      b.classList.toggle('active', b.dataset.diff === fbDiff);
+    });
     document.querySelectorAll('.fb-lang-btn').forEach(b => {
       b.classList.toggle('active', b.dataset.fblang === fbLang);
     });
+    renderFbTags();
   }
 
   function openFeedbackModal() {
@@ -1895,7 +1969,6 @@ function boot() {
     applyFbLang(fbLang);
     if (fbStatus) { fbStatus.textContent = ''; fbStatus.className = 'fb-status'; }
     fbOverlay.classList.remove('hidden');
-    setTimeout(() => document.getElementById('fb-msg')?.focus(), 60);
   }
 
   function closeFeedbackModal() {
@@ -1920,6 +1993,18 @@ function boot() {
   document.querySelectorAll('.fb-lang-btn').forEach(btn => {
     btn.addEventListener('click', () => applyFbLang(btn.dataset.fblang));
   });
+  document.querySelectorAll('#fb-pacing-row .fb-pulse-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      fbPacing = btn.dataset.pace;
+      document.querySelectorAll('#fb-pacing-row .fb-pulse-btn').forEach(b => b.classList.toggle('active', b === btn));
+    });
+  });
+  document.querySelectorAll('#fb-diff-row .fb-pulse-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      fbDiff = btn.dataset.diff;
+      document.querySelectorAll('#fb-diff-row .fb-pulse-btn').forEach(b => b.classList.toggle('active', b === btn));
+    });
+  });
   document.querySelectorAll('#fb-stars .fb-star').forEach(btn => {
     btn.addEventListener('click', () => {
       fbRating = Number(btn.dataset.val) || 5;
@@ -1932,23 +2017,27 @@ function boot() {
     e.preventDefault();
     const c = FB_COPY[fbLang];
     const msgEl = document.getElementById('fb-msg');
+    const likedEl = document.getElementById('fb-liked');
     const nameEl = document.getElementById('fb-name');
-    const catEl = document.getElementById('fb-cat');
     const submitBtn = document.getElementById('fb-submit-btn');
     const message = (msgEl?.value || '').trim();
-    if (!message) {
+    const liked = (likedEl?.value || '').trim();
+    if (!message && !liked) {
       if (fbStatus) { fbStatus.textContent = c.errEmpty; fbStatus.className = 'fb-status err'; }
       return;
     }
     const payload = {
       name: (nameEl?.value || '').trim() || (fbLang === 'bg' ? 'Анонимен' : 'Anonymous'),
       rating: fbRating,
-      category: catEl?.value || 'gameplay',
-      lang: fbLang,
+      tags: Array.from(fbSelectedTags),
+      pacing: fbPacing,
+      difficulty: fbDiff,
+      liked,
       message,
-      stage: `OP-${String((game.stageIndex || 0) + 1).padStart(2, '0')} (${game.mode})`,
+      lang: fbLang,
+      stage: `OP-${String((game.stageIndex || 0) + 1).padStart(2, '0')} (${game.gameMode}/${game.mode})`,
       viewport: `${window.innerWidth}x${window.innerHeight}`,
-      build: 'v48',
+      build: 'v52',
       createdAt: new Date().toISOString()
     };
     if (submitBtn) submitBtn.disabled = true;
@@ -1961,6 +2050,9 @@ function boot() {
       });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       if (msgEl) msgEl.value = '';
+      if (likedEl) likedEl.value = '';
+      fbSelectedTags.clear();
+      renderFbTags();
       if (fbStatus) { fbStatus.textContent = c.sent; fbStatus.className = 'fb-status ok'; }
     } catch {
       try {
@@ -1969,6 +2061,7 @@ function boot() {
         localStorage.setItem('db3d_local_feedback', JSON.stringify(arr.slice(0, 200)));
       } catch {}
       if (msgEl) msgEl.value = '';
+      if (likedEl) likedEl.value = '';
       if (fbStatus) { fbStatus.textContent = c.sentLocal; fbStatus.className = 'fb-status ok'; }
     } finally {
       if (submitBtn) submitBtn.disabled = false;

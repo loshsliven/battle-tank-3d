@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="description" content="Defense Budget — Tactical toy-diorama tank defense with destructible fortresses, unhinged bosses, mouse-aimed turrets, and questionable municipal spending." />
   <title>DEFENSE BUDGET — Tactical Tank Satire</title>
-  <link rel="stylesheet" href="./styles.css?v=51" />
+  <link rel="stylesheet" href="./styles.css?v=52" />
 </head>
 <body>
   <div id="app">
@@ -20,13 +20,6 @@
         <div class="coop-peer-line" id="coop-p2-status"><strong>P2 (GUEST)</strong> · In Lobby</div>
       </div>
       <button type="button" id="btn-coop-ready" class="coop-ready-btn">▶ PRESS READY</button>
-    </div>
-
-    <!-- Split-Screen 2P Divider & Labels -->
-    <div id="split-divider" class="split-divider hidden">
-      <span class="split-badge left">P1 · WASD / PAD 1</span>
-      <span class="split-line"></span>
-      <span class="split-badge right">P2 · ARROWS / PAD 2</span>
     </div>
 
     <!-- Floating world-space projected HUD popups (damage, combos, pickups, enemy HP bars) -->
@@ -96,6 +89,9 @@
           <div class="hud-controls-mini">
             <button id="btn-hud-feedback" class="icon-btn slim feedback-hud-btn js-open-feedback" title="Leave Feedback / Остави отзив">
               <span>💬 FEEDBACK</span>
+            </button>
+            <button id="btn-fullscreen" class="icon-btn slim js-toggle-fullscreen" title="Toggle Fullscreen (F11)">
+              <span>⛶</span>
             </button>
             <button id="btn-camera" class="icon-btn slim" title="Switch Camera">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
@@ -237,11 +233,6 @@
             <span class="aaa-label">CHAOS DEATHMATCH</span>
             <span class="aaa-hint">1–4P PVP + ROGUE AI</span>
           </button>
-          <button class="nes-item aaa-btn" data-action="2p" type="button">
-            <span class="aaa-bar"></span>
-            <span class="aaa-label">2P SPLIT-SCREEN</span>
-            <span class="aaa-hint">LOCAL / JOYSTICKS</span>
-          </button>
           <button class="nes-item aaa-btn" data-action="online" type="button">
             <span class="aaa-bar"></span>
             <span class="aaa-label">ONLINE 1–4P LOBBY</span>
@@ -251,11 +242,6 @@
             <span class="aaa-bar"></span>
             <span class="aaa-label">HANGAR</span>
             <span class="aaa-hint">UPGRADES &amp; PAINT</span>
-          </button>
-          <button class="nes-item aaa-btn" data-action="editor" type="button">
-            <span class="aaa-bar"></span>
-            <span class="aaa-label">MAP EDITOR</span>
-            <span class="aaa-hint">BUILD &amp; SHARE</span>
           </button>
           <button class="nes-item aaa-btn" data-action="controls" type="button">
             <span class="aaa-bar"></span>
@@ -267,10 +253,11 @@
         <div class="aaa-footer">
           <button id="aaa-view-btn" class="aaa-pill" type="button">🎥 <span id="nes-view-val">TACTICAL 3D</span></button>
           <button id="aaa-audio-btn" class="aaa-pill" type="button">🔊 <span id="aaa-audio-state">SOUND ON</span></button>
+          <button id="aaa-fullscreen-btn" class="aaa-pill js-toggle-fullscreen" type="button">⛶ <span class="js-fs-label">FULLSCREEN</span></button>
           <span id="pad-indicator" class="aaa-pill pad-off">🎮 NO PAD</span>
           <a class="aaa-pill" href="./assets.html" style="text-decoration:none;color:inherit;">📦 ASSETS</a>
           <span class="aaa-score">HI <strong id="nes-high-score">000000</strong></span>
-          <span class="aaa-pill" style="opacity:0.65;">v51</span>
+          <span class="aaa-pill" style="opacity:0.65;">v52</span>
         </div>
         <!-- Hidden legacy compat tags -->
         <span id="nes-p1-score" class="hidden">000000</span>
@@ -357,6 +344,7 @@
             <button id="btn-resume" class="pause-btn primary" type="button"><span>RESUME OPERATION</span><span class="p-hint">P / ESC</span></button>
             <button id="btn-pause-help" class="pause-btn" type="button"><span>OPTIONS · KEYS · AUDIO</span><span class="p-hint">VIEW · SFX</span></button>
             <button id="btn-restart-stage" class="pause-btn" type="button"><span>RESTART SECTOR</span><span class="p-hint">R</span></button>
+            <button id="btn-pause-fullscreen" class="pause-btn js-toggle-fullscreen" type="button"><span>⛶ <span class="js-fs-label">FULLSCREEN</span></span><span class="p-hint">F11</span></button>
             <button id="btn-pause-feedback" class="pause-btn js-open-feedback" type="button"><span>💬 LEAVE FEEDBACK</span><span class="p-hint">EN / БГ</span></button>
             <button id="btn-quit" class="pause-btn danger" type="button"><span>RETURN TO TITLE</span><span class="p-hint">MENU</span></button>
           </nav>
@@ -614,9 +602,6 @@
       </div>
     </div>
 
-    <!-- In-Game 17×17 Map Editor Overlay -->
-    <div id="editor-overlay" class="overlay hidden"></div>
-
     <!-- Online Co-op & Deathmatch Lobby (1–4P Cloudflare Durable Object Relay!) -->
     <div id="online-overlay" class="overlay hidden">
       <div class="help-card online-card dossier-panel">
@@ -680,7 +665,7 @@
       </div>
     </div>
 
-    <!-- Bilingual (EN / БГ Cyrillic) Beta Tester Feedback Overlay -->
+    <!-- Structured Bilingual (EN / БГ Cyrillic) Beta Review & Game Elements Overlay -->
     <div id="feedback-overlay" class="overlay hidden">
       <div class="modal-card fb-card dossier-panel">
         <div class="aar-hazard"></div>
@@ -694,45 +679,63 @@
           </div>
 
           <h2 class="fb-big-title" id="fb-title">LEAVE FEEDBACK</h2>
-          <p class="fb-subtitle" id="fb-subtitle">Share your thoughts, balance ideas, boss impressions, or bugs. You can write in English or Bulgarian (Кирилица)!</p>
+          <p class="fb-subtitle" id="fb-subtitle">Pick the game elements you want to review, tap quick ratings, and share your thoughts in English or Bulgarian (Кирилица)!</p>
 
           <form id="feedback-form">
+            <div class="fb-field">
+              <label id="fb-lbl-tags">GAME ELEMENTS &amp; ARTIFACTS (SELECT ANY)</label>
+              <div class="fb-tag-grid" id="fb-tag-grid"></div>
+            </div>
+
+            <div class="fb-row-2">
+              <div class="fb-field">
+                <label id="fb-lbl-pacing">GAME SPEED / PACING</label>
+                <div class="fb-pulse-row" id="fb-pacing-row">
+                  <button type="button" class="fb-pulse-btn" data-pace="slow">Slow</button>
+                  <button type="button" class="fb-pulse-btn active" data-pace="good">Just Right</button>
+                  <button type="button" class="fb-pulse-btn" data-pace="fast">Too Fast</button>
+                </div>
+              </div>
+              <div class="fb-field">
+                <label id="fb-lbl-diff">DIFFICULTY</label>
+                <div class="fb-pulse-row" id="fb-diff-row">
+                  <button type="button" class="fb-pulse-btn" data-diff="easy">Too Easy</button>
+                  <button type="button" class="fb-pulse-btn active" data-diff="balanced">Balanced</button>
+                  <button type="button" class="fb-pulse-btn" data-diff="hard">Too Hard</button>
+                </div>
+              </div>
+            </div>
+
             <div class="fb-row-2">
               <div class="fb-field">
                 <label for="fb-name" id="fb-lbl-name">YOUR NAME / NICKNAME (OPTIONAL)</label>
                 <input id="fb-name" type="text" maxlength="60" placeholder="e.g. Alex / Алекс" />
               </div>
               <div class="fb-field">
-                <label for="fb-cat" id="fb-lbl-cat">TOPIC</label>
-                <select id="fb-cat">
-                  <option value="gameplay">Gameplay &amp; Map / Геймплей и карта</option>
-                  <option value="bosses">Bosses &amp; Robots / Босове и роботи</option>
-                  <option value="controls">Speed &amp; Controls / Скорост и управление</option>
-                  <option value="bug">Bug Report / Бъг</option>
-                  <option value="idea">Suggestion / Идея</option>
-                </select>
+                <label id="fb-lbl-rating">OVERALL RATING</label>
+                <div class="fb-stars" id="fb-stars">
+                  <button type="button" class="fb-star on" data-val="1">★</button>
+                  <button type="button" class="fb-star on" data-val="2">★</button>
+                  <button type="button" class="fb-star on" data-val="3">★</button>
+                  <button type="button" class="fb-star on" data-val="4">★</button>
+                  <button type="button" class="fb-star on" data-val="5">★</button>
+                </div>
               </div>
             </div>
 
             <div class="fb-field">
-              <label id="fb-lbl-rating">RATING</label>
-              <div class="fb-stars" id="fb-stars">
-                <button type="button" class="fb-star on" data-val="1">★</button>
-                <button type="button" class="fb-star on" data-val="2">★</button>
-                <button type="button" class="fb-star on" data-val="3">★</button>
-                <button type="button" class="fb-star on" data-val="4">★</button>
-                <button type="button" class="fb-star on" data-val="5">★</button>
-              </div>
+              <label for="fb-liked" id="fb-lbl-liked">WHAT WORKED BEST? (OPTIONAL)</label>
+              <input id="fb-liked" type="text" maxlength="800" placeholder="Favorite weapon, boss transform, sound, or moment..." />
             </div>
 
             <div class="fb-field">
-              <label for="fb-msg" id="fb-lbl-msg">SHARE YOUR THOUGHTS</label>
-              <textarea id="fb-msg" required maxlength="3000" placeholder="Write your thoughts here... / Напиши мнението си тук..."></textarea>
+              <label for="fb-msg" id="fb-lbl-msg">WHAT SHOULD BE IMPROVED OR FIXED?</label>
+              <textarea id="fb-msg" maxlength="3000" placeholder="Write your review or suggestions here... / Напиши отзива си тук..."></textarea>
             </div>
 
             <div class="fb-actions">
-              <a href="./feedback.html" target="_blank" rel="noopener" style="font-size:12px;color:#94a3b8;text-decoration:underline;" id="fb-review-link">View All Feedback ↗</a>
-              <button type="submit" class="btn-primary" id="fb-submit-btn">✉ SEND FEEDBACK</button>
+              <a href="./feedback.html" target="_blank" rel="noopener" style="font-size:12px;color:#94a3b8;text-decoration:underline;" id="fb-review-link">View All Reviews ↗</a>
+              <button type="submit" class="btn-primary" id="fb-submit-btn">✉ SUBMIT REVIEW</button>
             </div>
             <div class="fb-status" id="fb-status"></div>
           </form>
@@ -752,6 +755,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=51"></script>
+  <script type="module" src="./src/main.js?v=52"></script>
 </body>
 </html>

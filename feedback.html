@@ -24,7 +24,7 @@
       min-height: 100vh;
       padding: 24px 18px 60px;
     }
-    .wrap { max-width: 1040px; margin: 0 auto; }
+    .wrap { max-width: 1080px; margin: 0 auto; }
     .hdr {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
       gap: 14px; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 16px;
@@ -54,7 +54,7 @@
       background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px;
     }
     .stat .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
-    .stat .val { font-size: 26px; font-weight: 900; color: var(--gold); margin-top: 4px; }
+    .stat .val { font-size: 24px; font-weight: 900; color: var(--gold); margin-top: 4px; }
     .filters {
       display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px;
       background: var(--panel); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 12px;
@@ -75,14 +75,20 @@
     }
     .author { font-weight: 800; font-size: 15px; color: #fff; }
     .stars { color: var(--gold); letter-spacing: 2px; font-size: 14px; }
-    .pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
     .pill {
       font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
       background: rgba(56, 232, 255, 0.14); color: var(--cyan); border: 1px solid rgba(56, 232, 255, 0.3);
       text-transform: uppercase;
     }
     .pill.bg { background: rgba(74, 222, 128, 0.15); color: var(--green); border-color: rgba(74, 222, 128, 0.35); }
+    .pill.pulse { background: rgba(255, 200, 87, 0.14); color: var(--gold); border-color: rgba(255, 200, 87, 0.35); }
     .meta { font-size: 11px; color: var(--muted); }
+    .liked {
+      margin-bottom: 8px; padding: 8px 12px; border-radius: 8px;
+      background: rgba(74, 222, 128, 0.08); border: 1px solid rgba(74, 222, 128, 0.25);
+      font-size: 13px; color: #d1fae5;
+    }
     .msg {
       white-space: pre-wrap; line-height: 1.55; font-size: 15px; color: #f8fafc;
       background: rgba(0,0,0,0.25); padding: 12px 14px; border-radius: 8px;
@@ -98,7 +104,7 @@
     <div class="hdr">
       <div>
         <h1>DEFENSE BUDGET · BETA FEEDBACK REVIEW</h1>
-        <p>All tester submissions in English &amp; Bulgarian (Cyrillic) · Live from Cloudflare KV</p>
+        <p>Structured tester reviews (Game Elements, Pacing, Difficulty, EN &amp; БГ Cyrillic) · Live from Cloudflare KV</p>
       </div>
       <div class="btn-row">
         <a class="btn" href="./index.html">← Back to Game</a>
@@ -109,20 +115,25 @@
     </div>
 
     <div class="stats">
-      <div class="stat"><div class="lbl">Total Feedback</div><div class="val" id="st-total">0</div></div>
+      <div class="stat"><div class="lbl">Total Reviews</div><div class="val" id="st-total">0</div></div>
       <div class="stat"><div class="lbl">Average Rating</div><div class="val" id="st-avg">—</div></div>
       <div class="stat"><div class="lbl">English / Български</div><div class="val" id="st-lang">0 / 0</div></div>
     </div>
 
     <div class="filters">
-      <input id="f-search" type="text" placeholder="Search feedback (English or Български)..." />
-      <select id="f-cat">
-        <option value="all">All Categories</option>
-        <option value="gameplay">Gameplay / Геймплей</option>
-        <option value="bosses">Bosses / Босове</option>
-        <option value="controls">Speed &amp; Controls / Скорост</option>
-        <option value="bug">Bug / Бъг</option>
-        <option value="idea">Idea / Идея</option>
+      <input id="f-search" type="text" placeholder="Search reviews (English or Български)..." />
+      <select id="f-tag">
+        <option value="all">All Game Elements</option>
+        <option value="aiming">Aiming &amp; Controls</option>
+        <option value="speed">Speed &amp; Pacing</option>
+        <option value="bosses">Bosses &amp; Robots</option>
+        <option value="weapons">Weapons &amp; Laser</option>
+        <option value="abilities">Parry &amp; Blink</option>
+        <option value="map">Map &amp; Environment</option>
+        <option value="audio">Sound &amp; SFX</option>
+        <option value="multiplayer">Co-op &amp; Deathmatch</option>
+        <option value="visuals">Visuals &amp; HUD</option>
+        <option value="hangar">Hangar &amp; Upgrades</option>
       </select>
       <select id="f-lang">
         <option value="all">All Languages</option>
@@ -138,7 +149,6 @@
 
   <script>
     let allItems = [];
-
     function esc(s) {
       return String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[m]));
     }
@@ -152,25 +162,23 @@
         const data = await res.json();
         allItems = Array.isArray(data.items) ? data.items : [];
       } catch {
-        // Local preview fallback
-        try {
-          allItems = JSON.parse(localStorage.getItem('db3d_local_feedback') || '[]');
-        } catch {
-          allItems = [];
-        }
+        try { allItems = JSON.parse(localStorage.getItem('db3d_local_feedback') || '[]'); } catch { allItems = []; }
       }
       render();
     }
 
     function filtered() {
       const q = (document.getElementById('f-search').value || '').trim().toLowerCase();
-      const cat = document.getElementById('f-cat').value;
+      const tag = document.getElementById('f-tag').value;
       const lang = document.getElementById('f-lang').value;
       return allItems.filter(it => {
-        if (cat !== 'all' && it.category !== cat) return false;
         if (lang !== 'all' && it.lang !== lang) return false;
+        if (tag !== 'all') {
+          const tags = Array.isArray(it.tags) ? it.tags : [];
+          if (!tags.includes(tag) && it.category !== tag) return false;
+        }
         if (q) {
-          const hay = `${it.name || ''} ${it.message || ''} ${it.category || ''} ${it.stage || ''}`.toLowerCase();
+          const hay = `${it.name || ''} ${it.liked || ''} ${it.message || ''} ${(it.tags || []).join(' ')} ${it.stage || ''}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -188,12 +196,13 @@
       const items = filtered();
       const listEl = document.getElementById('list');
       if (!items.length) {
-        listEl.innerHTML = '<div class="empty">No feedback entries match your filter yet.</div>';
+        listEl.innerHTML = '<div class="empty">No reviews match your filter yet.</div>';
         return;
       }
       listEl.innerHTML = items.map(it => {
         const stars = '★'.repeat(Math.max(1, Math.min(5, Number(it.rating) || 5))) + '☆'.repeat(5 - Math.max(1, Math.min(5, Number(it.rating) || 5)));
         const dt = it.createdAt ? new Date(it.createdAt).toLocaleString() : '';
+        const tags = Array.isArray(it.tags) ? it.tags : [];
         return `
           <div class="card">
             <div class="card-top">
@@ -201,15 +210,20 @@
                 <span class="author">${esc(it.name || 'Anonymous')}</span>
                 <span class="stars" style="margin-left:10px">${stars}</span>
               </div>
-              <div class="pills">
-                <span class="pill">${esc(it.category || 'gameplay')}</span>
+              <div>
                 <span class="pill ${it.lang === 'bg' ? 'bg' : ''}">${it.lang === 'bg' ? 'БГ' : 'EN'}</span>
-                ${it.stage ? `<span class="meta">${esc(it.stage)}</span>` : ''}
+                ${it.stage ? `<span class="meta"> ${esc(it.stage)}</span>` : ''}
                 ${it.viewport ? `<span class="meta">· ${esc(it.viewport)}</span>` : ''}
                 <span class="meta">· ${esc(dt)}</span>
               </div>
             </div>
-            <div class="msg">${esc(it.message)}</div>
+            <div class="pills">
+              ${tags.map(t => `<span class="pill">${esc(t)}</span>`).join('')}
+              ${it.pacing ? `<span class="pill pulse">PACE: ${esc(it.pacing)}</span>` : ''}
+              ${it.difficulty ? `<span class="pill pulse">DIFF: ${esc(it.difficulty)}</span>` : ''}
+            </div>
+            ${it.liked ? `<div class="liked"><strong>★ Liked:</strong> ${esc(it.liked)}</div>` : ''}
+            ${it.message ? `<div class="msg">${esc(it.message)}</div>` : ''}
           </div>
         `;
       }).join('');
@@ -225,16 +239,13 @@
 
     document.getElementById('btn-refresh').onclick = loadFeedback;
     document.getElementById('f-search').oninput = render;
-    document.getElementById('f-cat').onchange = render;
+    document.getElementById('f-tag').onchange = render;
     document.getElementById('f-lang').onchange = render;
-    document.getElementById('btn-json').onclick = () => {
-      downloadFile('defense-budget-feedback.json', JSON.stringify(allItems, null, 2), 'application/json;charset=utf-8');
-    };
+    document.getElementById('btn-json').onclick = () => downloadFile('defense-budget-feedback.json', JSON.stringify(allItems, null, 2), 'application/json;charset=utf-8');
     document.getElementById('btn-csv').onclick = () => {
-      const cols = ['createdAt', 'name', 'rating', 'category', 'lang', 'stage', 'viewport', 'build', 'message'];
-      const escCsv = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+      const cols = ['createdAt', 'name', 'rating', 'lang', 'tags', 'pacing', 'difficulty', 'liked', 'message', 'stage', 'viewport', 'build'];
+      const escCsv = v => '"' + String(Array.isArray(v) ? v.join('; ') : (v ?? '')).replace(/"/g, '""') + '"';
       const rows = [cols.join(','), ...allItems.map(it => cols.map(c => escCsv(it[c])).join(','))];
-      // UTF-8 BOM (\uFEFF) ensures Excel displays Bulgarian Cyrillic cleanly!
       downloadFile('defense-budget-feedback.csv', '\uFEFF' + rows.join('\n'), 'text/csv;charset=utf-8');
     };
 

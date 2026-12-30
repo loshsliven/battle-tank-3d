@@ -1,5 +1,5 @@
 // Cloudflare Pages Function: /api/feedback
-// Stores and lists beta tester feedback (full UTF-8 English & Bulgarian Cyrillic support) in Cloudflare KV.
+// Stores and lists structured beta tester reviews (full UTF-8 English & Bulgarian Cyrillic) in Cloudflare KV.
 
 const JSON_HEADERS = {
   'content-type': 'application/json; charset=utf-8',
@@ -21,12 +21,9 @@ export async function onRequestGet({ env }) {
       if (raw) {
         try {
           items.push({ key: k.name, ...JSON.parse(raw) });
-        } catch {
-          // ignore malformed entry
-        }
+        } catch {}
       }
     }
-    // Sort newest first
     items.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
     return new Response(JSON.stringify({ ok: true, count: items.length, items }), {
       status: 200,
@@ -50,19 +47,23 @@ export async function onRequestPost({ request, env }) {
     }
     const body = await request.json();
     const message = String(body.message || '').trim().slice(0, 3000);
-    if (!message) {
-      return new Response(JSON.stringify({ ok: false, error: 'Message is required' }), {
+    const liked = String(body.liked || '').trim().slice(0, 800);
+    if (!message && !liked) {
+      return new Response(JSON.stringify({ ok: false, error: 'Please write a short review' }), {
         status: 400,
         headers: JSON_HEADERS
       });
     }
     const name = String(body.name || '').trim().slice(0, 60) || 'Anonymous';
-    const category = String(body.category || 'gameplay').trim().slice(0, 32);
+    const category = String(body.category || 'general').trim().slice(0, 32);
+    const tags = Array.isArray(body.tags) ? body.tags.map(t => String(t).slice(0, 32)).slice(0, 12) : [];
+    const pacing = String(body.pacing || '').trim().slice(0, 24);
+    const difficulty = String(body.difficulty || '').trim().slice(0, 24);
     const lang = body.lang === 'bg' ? 'bg' : 'en';
     const rating = Math.max(1, Math.min(5, Number(body.rating) || 5));
     const stage = String(body.stage || '').trim().slice(0, 40);
     const viewport = String(body.viewport || '').trim().slice(0, 32);
-    const build = String(body.build || 'v48').trim().slice(0, 16);
+    const build = String(body.build || 'v52').trim().slice(0, 16);
 
     const now = new Date();
     const id = `${now.getTime()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -72,8 +73,12 @@ export async function onRequestPost({ request, env }) {
       name,
       rating,
       category,
-      lang,
+      tags,
+      pacing,
+      difficulty,
+      liked,
       message,
+      lang,
       stage,
       viewport,
       build,
