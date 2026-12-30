@@ -24,7 +24,7 @@ export const TANK_STYLES = [
   { id: 'royal',   name: 'Sovereign',  hull: 'tankHullRoyal', desc: 'Over-budget gilded fortress chassis' }
 ];
 
-const EMPTY_INPUT = () => ({ x: 0, z: 0, fire: false, alt: false, dash: false, emp: false, parry: false, blink: false, power: false, cycle: false });
+const EMPTY_INPUT = () => ({ x: 0, z: 0, fire: false, alt: false, dash: false, emp: false, parry: false, blink: false, power: false, cycle: false, selWep: -1 });
 
 export class NetworkAdapter {
   constructor() {
@@ -35,7 +35,8 @@ export class NetworkAdapter {
     this.channel = null;
     this.stageIdx = 0;
     this.dmMapIdx = 0;
-    this.matchMode = 'deathmatch'; // 'campaign' | 'deathmatch'
+    this.matchMode = 'deathmatch'; // 'deathmatch' | 'tdm' | 'koth' | 'campaign'
+    this.matchSettings = { dmTime: 180, aiCap: 3, botFill: true };
     this.localName = localStorage.getItem('db3d_player_name') || 'PLAYER 1';
     this.localColor = PLAYER_COLORS[0].id;
     this.localTank = TANK_STYLES[0].id;
@@ -47,6 +48,8 @@ export class NetworkAdapter {
     this.lastSnapshot = null;
     this.pingMs = null;
     this._pingTimer = null;
+    this._reconnectTimer = null;
+    this._manualLeave = false;
     this.presenceWs = null;
     this.onlineTotal = 1;
     this.openRooms = [];
@@ -54,10 +57,14 @@ export class NetworkAdapter {
     this.onStartMatch = null;
     this.onReturnLobby = null;
     this.onSnapshot = null;
+    this.onTileDelta = null;
+    this.onNetEvent = null;
+    this.onHostLeft = null;
     this.onPresenceChange = null;
     this.onDirectoryChange = null;
     this.onPingChange = null;
     this.onPeerDisconnect = null;
+    this.onPeerReconnect = null;
     this.connectPresence();
   }
 
@@ -178,26 +185,33 @@ export class NetworkAdapter {
     }
   }
 
-  setMatchConfig(mode, mapIdx) {
-    if (mode) this.matchMode = mode === 'deathmatch' ? 'deathmatch' : 'campaign';
+  setMatchConfig(mode, mapIdx, settings = null) {
+    const valid = ['deathmatch', 'tdm', 'koth', 'campaign'];
+    if (mode && valid.includes(mode)) this.matchMode = mode;
     if (typeof mapIdx === 'number') {
-      if (this.matchMode === 'deathmatch') this.dmMapIdx = mapIdx;
-      else this.stageIdx = mapIdx;
+      if (this.matchMode === 'campaign') this.stageIdx = mapIdx;
+      else this.dmMapIdx = mapIdx;
+    }
+    if (settings && typeof settings === 'object') {
+      this.matchSettings = { ...this.matchSettings, ...settings };
     }
     if (this.role === 'host') {
       this._broadcastRoster();
+      this._registerRoom(false);
       this._emitPresence();
     }
   }
 
   createLobby(mode = 'deathmatch', mapIdx = 0, name = null) {
     this.leave();
+    this._manualLeave = false;
     this.role = 'host';
     this.slotId = 0;
     this.lobbyCode = this._genCode();
-    this.matchMode = mode === 'deathmatch' ? 'deathmatch' : 'campaign';
-    if (this.matchMode === 'deathmatch') this.dmMapIdx = mapIdx;
-    else this.stageIdx = mapIdx;
+    const valid = ['deathmatch', 'tdm', 'koth', 'campaign'];
+    this.matchMode = valid.includes(mode) ? mode : 'deathmatch';
+    if (this.matchMode === 'campaign') this.stageIdx = mapIdx;
+    else this.dmMapIdx = mapIdx;
     if (name) this.localName = name.trim().slice(0, 18) || 'HOST';
     this.localColor = PLAYER_COLORS[0].id;
     this.localActivity = 'In Lobby';
@@ -216,6 +230,7 @@ export class NetworkAdapter {
     const clean = String(code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
     if (!clean) return false;
     this.leave();
+    this._manualLeave = false;
     this.role = 'client';
     this.slotId = 1;
     this.lobbyCode = clean;
@@ -245,10 +260,11 @@ export class NetworkAdapter {
       stageIdx: this.stageIdx,
       dmMapIdx: this.dmMapIdx,
       mode: this.matchMode,
+      settings: this.matchSettings,
       roster: rosterList
     });
     this._emitPresence();
-    if (this.onStartMatch) this.onStartMatch(this.stageIdx, this.matchMode, rosterList, this.dmMapIdx);
+    if (this.onStartMatch) this.onStartMatch(this.stageIdx, this.matchMode, rosterList, this.dmMapIdx, this.matchSettings);
   }
 
   sendActivity(text) {
@@ -271,6 +287,8 @@ export class NetworkAdapter {
   }
 
   leave() {
+    this._manualLeave = true;
+    if (this._reconnectTimer) { clearTimeout(this._reconnectTimer); this._reconnectTimer = null; }
     if (this._pingTimer) { clearInterval(this._pingTimer); this._pingTimer = null; }
     this._registerRoom(true);
     this.pingMs = null;
@@ -304,6 +322,16 @@ export class NetworkAdapter {
     this._send({ type: 'snapshot', data: snapshot });
   }
 
+  sendTileDelta(sc, sr, val) {
+    if (this.role !== 'host') return;
+    this._send({ type: 'tile_delta', sc, sr, val });
+  }
+
+  sendNetEvent(evt) {
+    if (this.role === 'offline') return;
+    this._send({ type: 'net_event', evt });
+  }
+
   _broadcastRoster() {
     if (this.role !== 'host') return;
     this._send({
@@ -311,15 +339,18 @@ export class NetworkAdapter {
       roster: this.roster,
       stageIdx: this.stageIdx,
       dmMapIdx: this.dmMapIdx,
-      mode: this.matchMode
+      mode: this.matchMode,
+      settings: this.matchSettings
     });
   }
 
-  _openSocket(code, onOpenCb = null) {
+  _openSocket(code, onOpenCb = null, reclaimSlot = null) {
     try {
-      const ws = new WebSocket(`${RELAY_WS_BASE}${encodeURIComponent(code)}`);
+      const qs = typeof reclaimSlot === 'number' ? `?reclaim=${reclaimSlot}` : '';
+      const ws = new WebSocket(`${RELAY_WS_BASE}${encodeURIComponent(code)}${qs}`);
       this.ws = ws;
       ws.onopen = () => {
+        if (this._reconnectTimer) { clearTimeout(this._reconnectTimer); this._reconnectTimer = null; }
         if (this.role === 'host') {
           this._emitStatus(`Room ${code} LIVE · Waiting for players to join & ready up`);
           this._registerRoom(false);
@@ -339,8 +370,22 @@ export class NetworkAdapter {
       ws.onmessage = (ev) => {
         try { this._handleMessage(JSON.parse(ev.data)); } catch {}
       };
-      ws.onerror = () => this._emitStatus('Relay connection error — check internet or try again.');
-      ws.onclose = () => { if (this.ws === ws) this.ws = null; };
+      ws.onerror = () => this._emitStatus('Relay connection hiccup — attempting reconnect...');
+      ws.onclose = () => {
+        if (this.ws === ws) this.ws = null;
+        if (!this._manualLeave && this.role !== 'offline' && this.lobbyCode) {
+          this._emitStatus(`Reconnecting to Room ${this.lobbyCode}...`);
+          this._reconnectTimer = setTimeout(() => {
+            if (!this._manualLeave && this.role !== 'offline' && this.lobbyCode) {
+              this._openSocket(this.lobbyCode, () => {
+                if (this.role === 'client') {
+                  this._send({ type: 'join', slot: this.slotId, name: this.localName, color: this.localColor, tank: this.localTank, reclaimed: true });
+                }
+              }, this.slotId);
+            }
+          }, 1800);
+        }
+      };
     } catch {
       if (typeof BroadcastChannel !== 'undefined') {
         this.channel = new BroadcastChannel(`defense_budget_lobby_${code}`);
@@ -381,6 +426,19 @@ export class NetworkAdapter {
       }
       return;
     }
+    if (msg.type === 'host_left') {
+      this._emitStatus(`Host left Room ${this.lobbyCode}.`);
+      if (this.onHostLeft) this.onHostLeft();
+      return;
+    }
+    if (msg.type === 'tile_delta' && this.role === 'client') {
+      if (this.onTileDelta) this.onTileDelta(msg.sc, msg.sr, msg.val);
+      return;
+    }
+    if (msg.type === 'net_event' && msg.evt) {
+      if (this.onNetEvent) this.onNetEvent(msg.evt, msg.fromSlot);
+      return;
+    }
     if (msg.type === 'leave') {
       const sl = typeof msg.fromSlot === 'number' ? msg.fromSlot : msg.slot;
       const departedName = this.roster[sl]?.name || `P${sl + 1}`;
@@ -408,8 +466,9 @@ export class NetworkAdapter {
           activity: 'In Lobby',
           ready: false
         };
+        if (msg.reclaimed && this.onPeerReconnect) this.onPeerReconnect(sl, this.roster[sl].name);
         this._broadcastRoster();
-        this._emitStatus(`${this.roster[sl].name} joined Room ${this.lobbyCode} (${this.playerCount}/4)!`);
+        this._emitStatus(`${this.roster[sl].name} ${msg.reclaimed ? 'reconnected to' : 'joined'} Room ${this.lobbyCode} (${this.playerCount}/4)!`);
         this._emitPresence();
       } else if (msg.type === 'profile' && this.roster[sl]) {
         const taken = this.getTakenColors(sl);
@@ -441,6 +500,7 @@ export class NetworkAdapter {
         if (typeof msg.stageIdx === 'number') this.stageIdx = msg.stageIdx;
         if (typeof msg.dmMapIdx === 'number') this.dmMapIdx = msg.dmMapIdx;
         if (msg.mode) this.matchMode = msg.mode;
+        if (msg.settings) this.matchSettings = { ...this.matchSettings, ...msg.settings };
         this._emitStatus(`Connected to Room ${this.lobbyCode} (${this.playerCount}/4) — Pick tank, color & press READY!`);
         this._emitPresence();
       } else if (msg.type === 'start') {
@@ -449,8 +509,9 @@ export class NetworkAdapter {
         this.stageIdx = msg.stageIdx || 0;
         this.dmMapIdx = msg.dmMapIdx || 0;
         this.matchMode = msg.mode || 'deathmatch';
+        if (msg.settings) this.matchSettings = { ...this.matchSettings, ...msg.settings };
         this._emitPresence();
-        if (this.onStartMatch) this.onStartMatch(this.stageIdx, this.matchMode, rosterList, this.dmMapIdx);
+        if (this.onStartMatch) this.onStartMatch(this.stageIdx, this.matchMode, rosterList, this.dmMapIdx, this.matchSettings);
       } else if (msg.type === 'snapshot' && msg.data) {
         this.lastSnapshot = msg.data;
         if (this.onSnapshot) this.onSnapshot(msg.data);
@@ -471,6 +532,7 @@ export class NetworkAdapter {
         slotId: this.slotId,
         code: this.lobbyCode,
         mode: this.matchMode,
+        settings: this.matchSettings,
         stageIdx: this.stageIdx,
         dmMapIdx: this.dmMapIdx,
         roster: Object.values(this.roster).sort((a, b) => a.slot - b.slot),

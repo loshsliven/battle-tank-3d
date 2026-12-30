@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="description" content="Defense Budget — Tactical toy-diorama tank defense with destructible fortresses, unhinged bosses, mouse-aimed turrets, and questionable municipal spending." />
   <title>DEFENSE BUDGET — Tactical Tank Satire</title>
-  <link rel="stylesheet" href="./styles.css?v=60" />
+  <link rel="stylesheet" href="./styles.css?v=61" />
 </head>
 <body>
   <div id="app">
@@ -261,7 +261,7 @@
           <span id="online-count-pill" class="aaa-pill" style="border-color:rgba(74,222,128,0.45);color:#4ade80;">🟢 1 ONLINE</span>
           <span id="pad-indicator" class="aaa-pill pad-off">🎮 NO PAD</span>
           <span class="aaa-score">HI <strong id="nes-high-score">000000</strong></span>
-          <span class="aaa-pill" style="opacity:0.65;">v60</span>
+          <span class="aaa-pill" style="opacity:0.65;">v61</span>
         </div>
         <!-- Hidden legacy compat tags -->
         <span id="nes-p1-score" class="hidden">000000</span>
@@ -625,9 +625,11 @@
             <label for="net-player-name">YOUR PLAYER NAME</label>
             <input id="net-player-name" type="text" maxlength="18" placeholder="e.g. Alex / Иван" />
           </div>
-          <div class="online-mode-row" style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
-            <button type="button" class="fb-lang-btn active" id="btn-net-mode-dm" data-netmode="deathmatch">🔥 CHAOS DEATHMATCH (1–4P)</button>
-            <button type="button" class="fb-lang-btn" id="btn-net-mode-coop" data-netmode="campaign">🛡 CO-OP CAMPAIGN (1–4P)</button>
+          <div class="online-mode-row" style="display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;">
+            <button type="button" class="fb-lang-btn active" id="btn-net-mode-dm" data-netmode="deathmatch">🔥 DEATHMATCH (FFA)</button>
+            <button type="button" class="fb-lang-btn" id="btn-net-mode-tdm" data-netmode="tdm">⚔ 2v2 TEAM DM</button>
+            <button type="button" class="fb-lang-btn" id="btn-net-mode-koth" data-netmode="koth">🏁 KING OF THE HILL</button>
+            <button type="button" class="fb-lang-btn" id="btn-net-mode-coop" data-netmode="campaign">🛡 CO-OP CAMPAIGN</button>
           </div>
           <div class="online-grid">
             <div class="guide-box">
@@ -658,8 +660,25 @@
               <button id="btn-net-copy-link" class="btn-secondary small" type="button">🔗 INVITE LINK</button>
             </div>
             <div class="lobby-map-box" id="lobby-host-controls">
-              <label for="net-map-select" style="font-size:10px;color:#94a3b8;font-weight:800;letter-spacing:0.08em;">LEVEL / TERRAIN (HOST)</label>
+              <label for="net-map-select" style="font-size:10px;color:#94a3b8;font-weight:800;letter-spacing:0.08em;">LEVEL &amp; MATCH RULES (HOST)</label>
               <select id="net-map-select" class="lobby-select"></select>
+              <div style="display:flex;gap:5px;margin-top:5px;flex-wrap:wrap;">
+                <select id="net-time-select" class="lobby-select" style="font-size:11px;padding:3px 6px;" title="Match Timer">
+                  <option value="120">⏱ 2:00</option>
+                  <option value="180" selected>⏱ 3:00</option>
+                  <option value="300">⏱ 5:00</option>
+                </select>
+                <select id="net-ai-select" class="lobby-select" style="font-size:11px;padding:3px 6px;" title="Rogue AI Tanks">
+                  <option value="0">🤖 AI: OFF</option>
+                  <option value="2">🤖 AI: LOW (2)</option>
+                  <option value="3" selected>🤖 AI: NORMAL (3)</option>
+                  <option value="5">🤖 AI: MAYHEM (5)</option>
+                </select>
+                <select id="net-botfill-select" class="lobby-select" style="font-size:11px;padding:3px 6px;" title="Fill Empty Slots with Bots">
+                  <option value="1" selected>BOT FILL: ON</option>
+                  <option value="0">BOT FILL: OFF (1v1)</option>
+                </select>
+              </div>
             </div>
             <div id="lobby-guest-map" class="lobby-guest-map hidden"></div>
           </div>
@@ -809,6 +828,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=60"></script>
+  <script type="module" src="./src/main.js?v=61"></script>
 </body>
 </html>

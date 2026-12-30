@@ -546,10 +546,10 @@ html, body {
 .event-banner {
   position: absolute;
   top: 52px;
-  right: 14px;
+  right: 196px;
   left: auto;
   transform: none;
-  max-width: 280px;
+  max-width: 260px;
   display: flex;
   align-items: center;
   gap: 9px;
@@ -856,9 +856,36 @@ html, body {
   background: rgba(8, 12, 20, 0.55) !important;
 }
 .hud-bottom.slim {
-  padding: 4px 10px 6px !important;
-  transform: scale(0.86);
+  padding: 2px 6px 3px !important;
+  transform: scale(0.76);
   transform-origin: bottom center;
+  width: 130%;
+  left: -15%;
+}
+.hud-bottom.slim .bottom-left-stack {
+  width: 100%;
+  align-items: center;
+}
+.hud-bottom.slim .bottom-row-inline {
+  display: flex;
+  flex-wrap: nowrap !important;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.hud-bottom.slim .arsenal-dock {
+  flex-wrap: nowrap !important;
+  gap: 4px !important;
+  padding: 3px 6px !important;
+}
+.hud-bottom.slim .weapon-slot {
+  padding: 3px 6px !important;
+  gap: 4px !important;
+  font-size: 10px !important;
+}
+.hud-bottom.slim .ability-bar {
+  flex-wrap: nowrap !important;
+  gap: 4px !important;
 }
 /* Matchmaking Lobby Waiting Room Styles */
 .lobby-wide { width: min(820px, 95vw) !important; max-width: 820px !important; }

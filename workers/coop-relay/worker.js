@@ -64,10 +64,11 @@ export class LobbyDirectory {
           if (body.remove || (body.count !== undefined && body.count <= 0)) {
             this.rooms.delete(code);
           } else {
+            const validModes = ['deathmatch', 'tdm', 'koth', 'campaign'];
             this.rooms.set(code, {
               code,
               hostName: String(body.hostName || 'HOST').slice(0, 18),
-              mode: body.mode === 'campaign' ? 'campaign' : 'deathmatch',
+              mode: validModes.includes(body.mode) ? body.mode : 'deathmatch',
               mapName: String(body.mapName || 'ARENA').slice(0, 32),
               count: Math.max(1, Math.min(4, Number(body.count) || 1)),
               max: 4,
@@ -114,7 +115,14 @@ export class LobbyRoom {
     const [client, server] = Object.values(pair);
     server.accept();
 
-    const slot = this._nextFreeSlot();
+    const reqUrl = new URL(request.url);
+    const reqReclaim = reqUrl.searchParams.get('reclaim');
+    let slot = -1;
+    if (reqReclaim !== null && /^\d+$/.test(reqReclaim)) {
+      const want = Number(reqReclaim);
+      if (want >= 0 && want < 4 && !this.slots.has(want)) slot = want;
+    }
+    if (slot < 0) slot = this._nextFreeSlot();
     if (slot < 0) {
       server.send(JSON.stringify({ type: 'full', max: 4 }));
       server.close(1008, 'Room full (4/4)');
@@ -122,7 +130,7 @@ export class LobbyRoom {
     }
 
     this.slots.set(slot, server);
-    server.send(JSON.stringify({ type: 'slot', slot, count: this.slots.size }));
+    server.send(JSON.stringify({ type: 'slot', slot, count: this.slots.size, reclaimed: reqReclaim !== null && Number(reqReclaim) === slot }));
 
     server.addEventListener('message', (ev) => {
       try {
@@ -148,7 +156,7 @@ export class LobbyRoom {
     const cleanup = () => {
       if (this.slots.get(slot) === server) {
         this.slots.delete(slot);
-        this._broadcast({ type: 'leave', fromSlot: slot, count: this.slots.size });
+        this._broadcast({ type: slot === 0 ? 'host_left' : 'leave', fromSlot: slot, count: this.slots.size });
       }
     };
 

@@ -5,13 +5,13 @@ import { Renderer3D } from './renderer.js?v=47';
 import { registerAllModels } from './models.js?v=47';
 import { preloadCC0Models } from './gltf.js?v=38';
 import { SoundEngine, SOUND_PACKS, SFX_CATEGORIES } from './audio.js?v=50';
-import { STAGES, POWERUP_DEFS, ENEMY_SPECS, WEAPONS, DEATHMATCH_MAPS } from './levels.js?v=60';
-import { BattleCityGame } from './game.js?v=60';
+import { STAGES, POWERUP_DEFS, ENEMY_SPECS, WEAPONS, DEATHMATCH_MAPS } from './levels.js?v=61';
+import { BattleCityGame } from './game.js?v=61';
 import { KeybindManager, ACTIONS, GLOBAL_ACTIONS, formatKeyCode } from './keybinds.js?v=50';
 import { GarageManager, PAINT_JOBS, SPRAY_PATTERNS, TOPPERS, CHASSIS_KITS, TRACK_KITS, ARMOR_KITS, TURRET_KITS, BARREL_STYLES, UPGRADE_DEFS, BLINK_COST, MAX_BLINK_CHARGES } from './garage.js?v=45';
 import { getWeaponSvg } from './weaponIcons.js?v=39';
 import { CAMPAIGN_MISSIONS, ProgressManager, formatTime } from './campaign.js?v=14';
-import { NetworkAdapter, PLAYER_COLORS, TANK_STYLES } from './net.js?v=58';
+import { NetworkAdapter, PLAYER_COLORS, TANK_STYLES } from './net.js?v=61';
 import { CHARACTERS, getPortraitSvg } from './characters.js?v=14';
 
 class InputManager {
@@ -490,28 +490,27 @@ class UIController {
           : `OP-${String(game.stageIndex + 1).padStart(2, '0')} · ${game.theme.name} · DEFEND EAGLE HQ`;
       }
 
-      // Update Secondary Arsenal Dock — Clear LMB (Cannon) vs RMB (1–4 Special Weapons) visual distinction!
-      const activeList = (game.garage && game.garage.data.loadout) || ['spread', 'laser', 'mortar', 'tesla'];
-      const aSig = `${p1.weaponIdx}:${p1.ammo.join(',')}:${activeList.join('.')}`;
+      // Update Secondary Arsenal Dock — ALL 8 Special Weapons (1–8) unlocked + Clear LMB vs RMB badges!
+      const aSig = `${p1.weaponIdx}:${p1.ammo.join(',')}`;
       if (aSig !== this.lastArsenalSig && this.el.arsenalDock) {
         this.lastArsenalSig = aSig;
-        const svgLmb = `<svg width="14" height="18" viewBox="0 0 14 18" fill="none"><rect x="1" y="1" width="12" height="16" rx="6" stroke="#94a3b8" stroke-width="1.4"/><path d="M1.5 7V6A4.5 4.5 0 0 1 6.5 1.5H7V7H1.5Z" fill="#ffd166"/><line x1="7" y1="1.5" x2="7" y2="7.5" stroke="#94a3b8" stroke-width="1.1"/><line x1="1.5" y1="7.5" x2="12.5" y2="7.5" stroke="#94a3b8" stroke-width="1.1"/></svg>`;
-        const svgRmb = `<svg width="14" height="18" viewBox="0 0 14 18" fill="none"><rect x="1" y="1" width="12" height="16" rx="6" stroke="#94a3b8" stroke-width="1.4"/><path d="M7 1.5H7.5A4.5 4.5 0 0 1 12.5 6V7H7V1.5Z" fill="#38e8ff"/><line x1="7" y1="1.5" x2="7" y2="7.5" stroke="#94a3b8" stroke-width="1.1"/><line x1="1.5" y1="7.5" x2="12.5" y2="7.5" stroke="#94a3b8" stroke-width="1.1"/></svg>`;
+        const svgLmb = `<svg width="13" height="16" viewBox="0 0 14 18" fill="none"><rect x="1" y="1" width="12" height="16" rx="6" stroke="#94a3b8" stroke-width="1.4"/><path d="M1.5 7V6A4.5 4.5 0 0 1 6.5 1.5H7V7H1.5Z" fill="#ffd166"/><line x1="7" y1="1.5" x2="7" y2="7.5" stroke="#94a3b8" stroke-width="1.1"/><line x1="1.5" y1="7.5" x2="12.5" y2="7.5" stroke="#94a3b8" stroke-width="1.1"/></svg>`;
+        const svgRmb = `<svg width="13" height="16" viewBox="0 0 14 18" fill="none"><rect x="1" y="1" width="12" height="16" rx="6" stroke="#94a3b8" stroke-width="1.4"/><path d="M7 1.5H7.5A4.5 4.5 0 0 1 12.5 6V7H7V1.5Z" fill="#38e8ff"/><line x1="7" y1="1.5" x2="7" y2="7.5" stroke="#94a3b8" stroke-width="1.1"/><line x1="1.5" y1="7.5" x2="12.5" y2="7.5" stroke="#94a3b8" stroke-width="1.1"/></svg>`;
         this.el.arsenalDock.innerHTML = `
           <div class="mouse-btn-badge lmb" title="Left-Click: Always fires your regular Main Cannon (Unlimited Ammo)">
             ${svgLmb}<div>LMB<span>CANNON ∞</span></div>
           </div>
-          <div class="mouse-btn-badge rmb" title="Right-Click: Fires your selected Special Weapon (press 1–4 or scroll to switch)">
-            ${svgRmb}<div>RMB<span>SPECIAL 1-4</span></div>
+          <div class="mouse-btn-badge rmb" title="Right-Click: Fires your selected Special Weapon (keys 1–8 or scroll)">
+            ${svgRmb}<div>RMB<span>1–8</span></div>
           </div>
-          ${WEAPONS.map((w, i) => ({ w, i })).filter(({ w }) => activeList.includes(w.id)).map(({ w, i }, pos) => {
+          ${WEAPONS.map((w, i) => {
             const ammoVal = p1.ammo[i] || 0;
             const isSel = i === p1.weaponIdx;
-            const rmbTag = isSel ? `<span class="w-rmb-tag">${w.id === 'laser' ? 'HOLD RMB' : 'RMB'}</span>` : '';
+            const rmbTag = isSel ? `<span class="w-rmb-tag">${w.id === 'laser' ? 'HOLD' : 'RMB'}</span>` : '';
             return `
-            <button class="weapon-slot${isSel ? ' active' : ''}${ammoVal <= 0 ? ' empty' : ''}" data-slot="${i}" style="--wc:${w.color}" title="${w.name} [${w.dmgLabel} · ${w.trait}] — Select with ${pos + 1}, Fire with Right-Click: ${w.desc}">
-              <span class="w-key">${pos + 1}</span>
-              <span class="w-icon">${getWeaponSvg(w.id, 20)}</span>
+            <button class="weapon-slot${isSel ? ' active' : ''}${ammoVal <= 0 ? ' empty' : ''}" data-slot="${i}" style="--wc:${w.color}" title="${w.name} [${w.dmgLabel} · ${w.trait}] — Key ${i + 1}, Fire with Right-Click: ${w.desc}">
+              <span class="w-key">${i + 1}</span>
+              <span class="w-icon">${getWeaponSvg(w.id, 18)}</span>
               <span class="w-meta">
                 <span class="w-name">${w.name} ${rmbTag}</span>
                 <span class="w-ammo">${ammoVal}/${Math.round(w.maxAmmo * (p1.ammoRegenMult || 1))}</span>
@@ -520,7 +519,7 @@ class UIController {
           }).join('')}
         `;
         this.el.arsenalDock.querySelectorAll('.weapon-slot').forEach(btn => {
-          btn.addEventListener('click', () => game.selectWeapon(0, Number(btn.dataset.slot)));
+          btn.addEventListener('click', () => game.selectWeapon(game.localPlayerSlot || 0, Number(btn.dataset.slot)));
         });
       }
     }
@@ -880,7 +879,7 @@ function boot() {
 
   function populateMapSelect(mode, curIdx = 0) {
     if (!lobbyMapSelect) return;
-    if (mode === 'deathmatch') {
+    if (mode !== 'campaign') {
       lobbyMapSelect.innerHTML = DEATHMATCH_MAPS.map((m, i) => `<option value="${i}">${m.name} (${m.theme.toUpperCase()})</option>`).join('');
     } else {
       lobbyMapSelect.innerHTML = STAGES.map((s, i) => `<option value="${i}">OP-${String(i + 1).padStart(2, '0')} · ${s.shapeName} (${s.theme.toUpperCase()})</option>`).join('');
@@ -898,14 +897,16 @@ function boot() {
     const isHost = pr.role === 'host';
     lobbyHostCtrls?.classList.toggle('hidden', !isHost);
     lobbyGuestMap?.classList.toggle('hidden', isHost);
-    const mapIdx = pr.mode === 'deathmatch' ? (pr.dmMapIdx || 0) : (pr.stageIdx || 0);
+    const isPvp = pr.mode !== 'campaign';
+    const mapIdx = isPvp ? (pr.dmMapIdx || 0) : (pr.stageIdx || 0);
     if (isHost) {
       populateMapSelect(pr.mode, mapIdx);
     } else if (lobbyGuestMap) {
-      const mName = pr.mode === 'deathmatch'
+      const modeLbl = pr.mode === 'tdm' ? '⚔ 2v2 TEAM DM' : pr.mode === 'koth' ? '🏁 KING OF THE HILL' : pr.mode === 'campaign' ? '🛡 CO-OP' : '🔥 DEATHMATCH';
+      const mName = isPvp
         ? (DEATHMATCH_MAPS[mapIdx % DEATHMATCH_MAPS.length]?.name || 'ARENA')
         : `OP-${String(mapIdx + 1).padStart(2, '0')} · ${STAGES[mapIdx % STAGES.length]?.shapeName || ''}`;
-      lobbyGuestMap.textContent = `${pr.mode === 'deathmatch' ? '🔥 DEATHMATCH' : '🛡 CO-OP'} · ${mName}`;
+      lobbyGuestMap.textContent = `${modeLbl} · ${mName}`;
     }
 
     const roster = pr.roster || [];
@@ -991,7 +992,7 @@ function boot() {
       coopReadyBtn.classList.toggle('is-ready', !!pr.localReady);
     }
   };
-  net.onStartMatch = (stageIdx, mode, rosterList, dmMapIdx = 0) => {
+  net.onStartMatch = (stageIdx, mode, rosterList, dmMapIdx = 0, settings = null) => {
     onlineOverlay.classList.add('hidden');
     document.getElementById('garage-overlay')?.classList.add('hidden');
     document.getElementById('scoreboard-overlay')?.classList.add('hidden');
@@ -1004,6 +1005,7 @@ function boot() {
       roster: rosterList,
       localSlot: net.slotId,
       dmMapIdx,
+      settings: settings || net.matchSettings,
       isClient: net.role === 'client'
     });
   };
@@ -1014,6 +1016,21 @@ function boot() {
   };
   net.onPeerDisconnect = (slotId, name) => {
     if (game.mode === 'playing') game.handlePeerDisconnect(slotId, name);
+  };
+  net.onPeerReconnect = (slotId, name) => {
+    if (game.mode === 'playing') game.handlePeerReconnect(slotId, name);
+  };
+  net.onTileDelta = (sc, sr, val) => {
+    if (net.role === 'client') game.applyTileDelta(sc, sr, val);
+  };
+  net.onHostLeft = () => {
+    ui.showToast('⚠', 'HOST LEFT THE ROOM', 'Returning to Multiplayer Lobby...', '#ff6b6b');
+    net.leave();
+    game.returnToTitle();
+    openMatchmakingLobby('deathmatch');
+  };
+  game.onTileDelta = (sc, sr, val) => {
+    if (net.role === 'host') net.sendTileDelta(sc, sr, val);
   };
   net.onPingChange = (ms) => {
     const el = document.getElementById('hud-ping');
@@ -1062,7 +1079,8 @@ function boot() {
   });
   document.querySelectorAll('[data-netmode]').forEach(btn => {
     btn.addEventListener('click', () => {
-      lobbyMode = btn.dataset.netmode === 'deathmatch' ? 'deathmatch' : 'campaign';
+      const m = btn.dataset.netmode;
+      lobbyMode = ['deathmatch', 'tdm', 'koth', 'campaign'].includes(m) ? m : 'deathmatch';
       document.querySelectorAll('[data-netmode]').forEach(b => b.classList.toggle('active', b === btn));
       net.setMatchConfig(lobbyMode);
     });
@@ -1120,6 +1138,15 @@ function boot() {
   }
   lobbyMapSelect?.addEventListener('change', (e) => {
     net.setMatchConfig(net.matchMode, Number(e.target.value) || 0);
+  });
+  document.getElementById('net-time-select')?.addEventListener('change', (e) => {
+    net.setMatchConfig(null, undefined, { dmTime: Number(e.target.value) || 180 });
+  });
+  document.getElementById('net-ai-select')?.addEventListener('change', (e) => {
+    net.setMatchConfig(null, undefined, { aiCap: Number(e.target.value) });
+  });
+  document.getElementById('net-botfill-select')?.addEventListener('change', (e) => {
+    net.setMatchConfig(null, undefined, { botFill: e.target.value === '1' });
   });
   document.getElementById('btn-net-leave')?.addEventListener('click', () => {
     net.leave();
@@ -2010,16 +2037,13 @@ function boot() {
       return;
     }
 
-    // Direct 4-slot Arsenal hotkeys 1–4 (maps straight onto player's EQUIPPED loadout!)
+    // Direct 8-slot Arsenal hotkeys 1–8 (ALL 8 weapons unlocked!)
     if (game.mode === 'playing') {
-      const m = /^Digit([1-4])$/.exec(code);
+      const m = /^Digit([1-8])$/.exec(code);
       if (m) {
-        const pos = Number(m[1]) - 1;
-        const activeList = (game.garage && game.garage.data.loadout) || ['spread', 'laser', 'mortar', 'tesla'];
-        const wId = activeList[pos];
-        const wIdx = wId ? WEAPONS.findIndex(w => w.id === wId) : -1;
-        if (wIdx >= 0) {
-          game.selectWeapon(0, wIdx);
+        const wIdx = Number(m[1]) - 1;
+        if (wIdx >= 0 && wIdx < WEAPONS.length) {
+          game.selectWeapon(game.localPlayerSlot || 0, wIdx);
           ui.lastArsenalSig = ''; // force immediate highlight refresh!
         }
       }

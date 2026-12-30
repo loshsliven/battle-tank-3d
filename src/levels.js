@@ -541,6 +541,54 @@ export const DEATHMATCH_MAPS = [
       '.....B...BBB.....BBB...B.....',
       '.....B.................B.....'
     ]
+  },
+  {
+    name: 'JUNGLE TEMPLE RUINS',
+    theme: 'jungle',
+    shapeName: 'CHAOS ARENA · AMBUSH CANOPY',
+    grid: [
+      '.....B.................B.....',
+      '.....BF..BBB.....BBB..FB.....',
+      '.....B..FFB..CCC..BFF..B.....',
+      '.BBB.F..B...W.H.W...B..F.BBB.',
+      '...B..BB.F.........F.BB..B...',
+      '..BB.F..B..X.BBB.X..B..F.BB..',
+      '.....B..F..B..F..B..F..B.....',
+      '..CB..BX..FF.....FF..XB..BC..',
+      '....F..B.....F+F.....B..F....',
+      '..CB..BX..FF.....FF..XB..BC..',
+      '.....B..F..B..F..B..F..B.....',
+      '..BB.F..B..X.BBB.X..B..F.BB..',
+      '...B..BB.F.........F.BB..B...',
+      '.BBB.F..B...W.H.W...B..F.BBB.',
+      '.....B..FFB..CCC..BFF..B.....',
+      '.....BF..BBB.....BBB..FB.....',
+      '.....B.................B.....'
+    ]
+  },
+  {
+    name: 'DESERT OIL REFINERY',
+    theme: 'desert',
+    shapeName: 'CHAOS ARENA · FUEL PIPELINES',
+    grid: [
+      '.....B.................B.....',
+      '.....BX..CBC.....CBC..XB.....',
+      '.....B..XBB..BBB..BBX..B.....',
+      '.BBB....B..X..B..X..B....BBB.',
+      '...B.CC..B...BBB...B..CC.B...',
+      '..BB...B..X.B.X.B.X..B...BB..',
+      '.....X.B..B.......B..B.X.....',
+      '..CB..BX..B..CXC..B..XB..BC..',
+      '....F..B.....X+X.....B..F....',
+      '..CB..BX..B..CXC..B..XB..BC..',
+      '.....X.B..B.......B..B.X.....',
+      '..BB...B..X.B.X.B.X..B...BB..',
+      '...B.CC..B...BBB...B..CC.B...',
+      '.BBB....B..X..B..X..B....BBB.',
+      '.....B..XBB..BBB..BBX..B.....',
+      '.....BX..CBC.....CBC..XB.....',
+      '.....B.................B.....'
+    ]
   }
 ];
 
