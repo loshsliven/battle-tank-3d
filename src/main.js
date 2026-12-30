@@ -6,7 +6,7 @@ import { registerAllModels } from './models.js?v=47';
 import { preloadCC0Models } from './gltf.js?v=38';
 import { SoundEngine, SOUND_PACKS, SFX_CATEGORIES } from './audio.js?v=50';
 import { STAGES, POWERUP_DEFS, ENEMY_SPECS, WEAPONS, DEATHMATCH_MAPS } from './levels.js?v=61';
-import { BattleCityGame } from './game.js?v=63';
+import { BattleCityGame } from './game.js?v=64';
 import { KeybindManager, ACTIONS, GLOBAL_ACTIONS, formatKeyCode } from './keybinds.js?v=50';
 import { GarageManager, PAINT_JOBS, SPRAY_PATTERNS, TOPPERS, CHASSIS_KITS, TRACK_KITS, ARMOR_KITS, TURRET_KITS, BARREL_STYLES, UPGRADE_DEFS, BLINK_COST, MAX_BLINK_CHARGES } from './garage.js?v=45';
 import { getWeaponSvg } from './weaponIcons.js?v=39';
@@ -506,15 +506,13 @@ class UIController {
           ${WEAPONS.map((w, i) => {
             const ammoVal = p1.ammo[i] || 0;
             const isSel = i === p1.weaponIdx;
+            const isCompact = !isSel && ammoVal <= 0;
             const rmbTag = isSel ? `<span class="w-rmb-tag">${w.id === 'laser' ? 'HOLD' : 'RMB'}</span>` : '';
             return `
-            <button class="weapon-slot${isSel ? ' active' : ''}${ammoVal <= 0 ? ' empty' : ''}" data-slot="${i}" style="--wc:${w.color}" title="${w.name} [${w.dmgLabel} · ${w.trait}] — Key ${i + 1}, Fire with Right-Click: ${w.desc}">
+            <button class="weapon-slot${isSel ? ' active' : ''}${ammoVal <= 0 ? ' empty' : ''}${isCompact ? ' compact' : ''}" data-slot="${i}" style="--wc:${w.color}" title="${w.name} [${w.dmgLabel} · ${w.trait}] — Key ${i + 1}, Fire with Right-Click: ${w.desc}">
               <span class="w-key">${i + 1}</span>
-              <span class="w-icon">${getWeaponSvg(w.id, 18)}</span>
-              <span class="w-meta">
-                <span class="w-name">${w.name} ${rmbTag}</span>
-                <span class="w-ammo">${ammoVal}/${Math.round(w.maxAmmo * (p1.ammoRegenMult || 1))}</span>
-              </span>
+              <span class="w-icon">${getWeaponSvg(w.id, 17)}</span>
+              ${isCompact ? '' : `<span class="w-meta"><span class="w-name">${w.name} ${rmbTag}</span><span class="w-ammo">${ammoVal}/${Math.round(w.maxAmmo * (p1.ammoRegenMult || 1))}</span></span>`}
             </button>`;
           }).join('')}
         `;
@@ -569,11 +567,15 @@ class UIController {
       this.el.bossWrap.classList.add('hidden');
     }
 
-    // Live Chaos Deathmatch Mini-Scoreboard Strip (replaces Stage pill & hides HQ/Radio for clean screen!)
+    // Live Chaos Deathmatch Mini-Scoreboard Strip — hide Campaign clutter from Top Bar in Deathmatch!
     const dmBar = document.getElementById('dm-live-bar');
     const isDm = game.gameMode === 'deathmatch' && game.mode === 'playing';
     const stagePill = document.querySelector('.hud-stage-pill');
     if (stagePill) stagePill.classList.toggle('hidden', isDm);
+    document.querySelector('.hud-chip-group')?.classList.toggle('hidden', isDm);
+    if (this.el.p1Lives) this.el.p1Lives.classList.toggle('hidden', isDm);
+    if (this.el.p1Mark) this.el.p1Mark.classList.toggle('hidden', isDm);
+    if (this.el.p2Card && isDm) this.el.p2Card.classList.add('hidden');
     if (this.el.hqStatus) this.el.hqStatus.classList.toggle('hidden', isDm);
     const radioEl = document.getElementById('radio-intercom');
     if (radioEl && isDm) radioEl.classList.add('hidden');
@@ -582,7 +584,7 @@ class UIController {
       if (isDm) {
         const tEl = document.getElementById('dm-timer');
         if (tEl) {
-          tEl.textContent = `⏱ ${formatTime(game.dmTimer || 0)}`;
+          tEl.textContent = `⏱ ${formatTime(game.dmTimer || 0)} · TAB`;
           tEl.classList.toggle('overtime', !!game.dmOvertime);
         }
         const sorted = [...game.players].sort((a, b) => (b.dmScore || 0) - (a.dmScore || 0));
@@ -770,8 +772,8 @@ class UIController {
     row.className = 'kf-row';
     row.textContent = `${killer} ${icon} ${victim}`;
     feed.prepend(row);
-    while (feed.children.length > 3) feed.lastChild.remove();
-    setTimeout(() => row.remove(), 4800);
+    while (feed.children.length > 2) feed.lastChild.remove();
+    setTimeout(() => row.remove(), 3000);
   }
 
   flashDamageDir(dir) {

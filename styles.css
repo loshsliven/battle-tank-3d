@@ -2829,8 +2829,12 @@ kbd {
 .weapon-slot.empty {
   opacity: 0.46;
 }
+.weapon-slot.compact {
+  padding: 3px 5px !important;
+  min-width: 0;
+}
 .weapon-slot.empty.active {
-  opacity: 0.72;
+  opacity: 0.78;
 }
 .mouse-btn-badge {
   display: inline-flex;

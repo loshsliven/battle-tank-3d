@@ -1561,15 +1561,16 @@ export class BattleCityGame {
           this.audio.playBossAlarm();
           this.ui.showToast('⚠', `CHAOS EVENT: ${bSpec.name}!`, 'ROGUE ROBOT BOSS DROPPED IN CENTER — +8 PTS FOR KILLING BLOW!', '#ff6b6b');
         } else if (evRoll === 1) {
-          for (let k = 0; k < 5; k++) this._spawnPowerup(null, randRange(-5, 5), randRange(-3, 3));
-          this.dmChaosLabel = '📦 GOLDEN SUPPLY RAIN!';
+          for (let k = 0; k < 4; k++) this._spawnPowerup(null, randRange(-5, 5), randRange(-3, 3));
+          this.dmChaosLabel = '📦 SUPPLY DROP!';
           this.audio.playPowerupSpawn();
-          this.ui.showToast('📦', 'CHAOS EVENT: GOLDEN DROP!', '5 Power-Ups rained into the center — fight for them!', '#ffd166');
         } else {
-          this.blackoutTimer = 16;
-          this.dmChaosLabel = '🌑 POWER OUTAGE!';
-          this.audio.playEMP();
-          this.ui.showToast('🌑', 'CHAOS EVENT: POWER OUTAGE!', 'Headlights & Lasers only for 16s!', '#38e8ff');
+          // Bright Mega Arsenal Drop (replaces screen-darkening Power Outage for crystal-clear PvP!)
+          this._spawnWeaponParcel(0, 0, true);
+          this._spawnPowerup('armor', -1.4, 0);
+          this._spawnPowerup('health', 1.4, 0);
+          this.dmChaosLabel = '⚡ MEGA ARSENAL DROP!';
+          this.audio.playPowerupSpawn();
         }
       }
       // Periodically regenerate destroyed obstacles & barrels every 24s so terrain stays tactical!
@@ -2505,8 +2506,8 @@ export class BattleCityGame {
 
   // ===== Terrain Physics & Dynamic Event Helpers =====
   _addCrater(x, z, scale = 1.0) {
-    if (this.craters.length > 26) this.craters.shift();
-    this.craters.push({ x, z, scale });
+    if (this.craters.length >= 8) this.craters.shift();
+    this.craters.push({ x, z, scale, life: 10.0 });
   }
 
   _igniteForestNear(x, z, rad = 0.85) {
@@ -3568,9 +3569,9 @@ export class BattleCityGame {
           b.vx = Math.sin(b.yaw) * b.speed;
           b.vz = Math.cos(b.yaw) * b.speed;
         }
-        this._addSmoke(b.x, 0.48, b.z, 0.16, [0.9, 0.85, 0.8], 0.32);
-      } else if (Math.random() < 0.55) {
-        this._addSpark(b.x, 0.48, b.z, b.color, 0.13);
+        if (Math.random() < 0.42) this._addSmoke(b.x, 0.48, b.z, 0.12, [0.9, 0.85, 0.8], 0.18);
+      } else if (Math.random() < 0.18) {
+        this._addSpark(b.x, 0.48, b.z, b.color, 0.085);
       }
 
       const nx = b.x + b.vx * dt;
@@ -4460,23 +4461,23 @@ export class BattleCityGame {
 
   _spawnBlockDebris(x, z, steel = false) {
     const col = steel ? [0.76, 0.82, 0.88] : [0.82, 0.36, 0.2];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 3; i++) {
       const a = Math.random() * Math.PI * 2;
-      const spd = randRange(1.2, 3.8);
+      const spd = randRange(1.2, 3.2);
       this.debris.push({
-        x, y: randRange(0.2, 0.65), z,
+        x, y: randRange(0.2, 0.55), z,
         vx: Math.cos(a) * spd,
-        vy: randRange(2.4, 5.2),
+        vy: randRange(2.0, 4.2),
         vz: Math.sin(a) * spd,
         rx: 0, ry: 0,
-        vrx: randRange(-12, 12),
-        vry: randRange(-12, 12),
-        scale: randRange(0.12, 0.2),
+        vrx: randRange(-10, 10),
+        vry: randRange(-10, 10),
+        scale: randRange(0.10, 0.16),
         color: col,
-        life: randRange(0.45, 0.85)
+        life: randRange(0.26, 0.44)
       });
     }
-    this._addSpark(x, 0.45, z, steel ? [0.9, 0.96, 1] : [1, 0.72, 0.45], 0.3);
+    this._addSpark(x, 0.45, z, steel ? [0.9, 0.96, 1] : [1, 0.72, 0.45], 0.22);
   }
 
   _addSpark(x, y, z, color, size = 0.25) {
@@ -4881,10 +4882,16 @@ export class BattleCityGame {
       });
     }
 
-    // Scorched Blast Craters (slow-zones)
-    for (const cr of this.craters) {
-      mat4.compose(m, cr.x, 0.008, cr.z, 0, 0, 0, cr.scale, 1, cr.scale);
-      r.drawMesh('crater', m, { color: [0.16, 0.13, 0.11], shininess: 6, spec: 0.05, castShadow: false });
+    // Scorched Blast Craters (capped to 8 & fade out after 10s so floor stays clean!)
+    for (let ci = this.craters.length - 1; ci >= 0; ci--) {
+      const cr = this.craters[ci];
+      if (cr.life !== undefined) {
+        cr.life -= 0.016;
+        if (cr.life <= 0) { this.craters.splice(ci, 1); continue; }
+      }
+      const cAlpha = cr.life !== undefined ? clamp(cr.life / 2.5, 0, 0.72) : 0.72;
+      mat4.compose(m, cr.x, 0.008, cr.z, 0, 0, 0, cr.scale * 0.85, 1, cr.scale * 0.85);
+      r.drawMesh('crater', m, { color: [0.16, 0.13, 0.11], alpha: cAlpha, shininess: 6, spec: 0.05, castShadow: false });
     }
 
     // Volcanic Lava Vents / Air Raid Warning Zones
@@ -5360,14 +5367,17 @@ export class BattleCityGame {
       r.drawMesh(crateMesh, m, { color: crateMesh === 'propCrate' ? [0.78, 0.56, 0.24] : [1, 1, 1], shininess: 28, spec: 0.3, rim: 0.22 });
     }
 
-    // Weapon Parcels (collectible ammo drops for special weapons!)
+    // Weapon Parcels (tight crisp rings — tall beacon ONLY on ultra-rare Rail Laser!)
     for (const wd of this.weaponDrops) {
-      const y = 0.34 + Math.sin(wd.bob) * 0.1;
-      mat4.compose(m, wd.x, y, wd.z, 0.22, wd.bob * 0.9, 0.18, 0.56, 0.42, 0.56);
-      r.drawMesh('box', m, { color: wd.rgb, emissive: [wd.rgb[0] * 0.55, wd.rgb[1] * 0.55, wd.rgb[2] * 0.55], shininess: 90, spec: 0.9 });
-      mat4.compose(m, wd.x, 0.08, wd.z, 0, -wd.bob, 0, 0.92, 0.4, 0.92);
-      r.drawMesh('ring', m, { color: wd.rgb, emissive: wd.rgb, unlit: true, castShadow: false });
-      r.addPointLight(wd.x, 0.65, wd.z, 2.2, wd.rgb, 0.85);
+      const y = 0.32 + Math.sin(wd.bob) * 0.08;
+      mat4.compose(m, wd.x, y, wd.z, 0.22, wd.bob * 0.9, 0.18, 0.52, 0.38, 0.52);
+      r.drawMesh('box', m, { color: wd.rgb, emissive: [wd.rgb[0] * 0.5, wd.rgb[1] * 0.5, wd.rgb[2] * 0.5], shininess: 90, spec: 0.9 });
+      mat4.compose(m, wd.x, 0.07, wd.z, 0, -wd.bob, 0, 0.68, 0.35, 0.68);
+      r.drawMesh('ring', m, { color: wd.rgb, emissive: wd.rgb, alpha: 0.5, unlit: true, castShadow: false });
+      if (wd.wId === 'laser') {
+        mat4.compose(m, wd.x, 0.02, wd.z, 0, 0, 0, 0.55, 2.2, 0.55);
+        r.drawMesh('beacon', m, { color: wd.rgb, emissive: wd.rgb, alpha: 0.22, unlit: true, noCull: true });
+      }
     }
 
     // Magnetic Salvage Drops (Scrap Bolts, Power Cells, Boss Cores!)
@@ -5385,28 +5395,29 @@ export class BattleCityGame {
       r.drawMesh('drone', m, { color: [0.18, 0.88, 0.8], emissive: [0.06, 0.35, 0.32], shininess: 80, spec: 0.8 });
     }
 
-    // Power-up Crates with Glowing Halos & Beacon Beams
+    // Power-up Crates (clean compact halos — tall beacon ONLY on ultra-rare Laser/Nuke!)
     for (const pu of this.powerups) {
       const py = this.getElevAt(pu.x, pu.z);
-      const bobY = py + 0.46 + Math.sin(pu.bob) * 0.1;
-      const sc = 0.92 * pu.spawnScale;
+      const bobY = py + 0.42 + Math.sin(pu.bob) * 0.08;
+      const sc = 0.84 * pu.spawnScale;
       const blink = pu.life < 4 && Math.floor(this.time * 10) % 2 === 0;
       if (!blink) {
         mat4.compose(m, pu.x, bobY, pu.z, 0.18 * Math.sin(pu.bob), this.time * 1.8, 0, sc, sc, sc);
         r.drawMesh('crate', m, {
           tex: tex.crateIcons[pu.id],
           color: [1, 1, 1],
-          emissive: [pu.def.rgb[0] * 0.32, pu.def.rgb[1] * 0.32, pu.def.rgb[2] * 0.32],
+          emissive: [pu.def.rgb[0] * 0.28, pu.def.rgb[1] * 0.28, pu.def.rgb[2] * 0.28],
           shininess: 60,
           spec: 0.55,
           rim: 0.35
         });
       }
-      mat4.compose(m, pu.x, py + 0.06, pu.z, 0, this.time * 2.5, 0, 0.9 * pu.spawnScale, 0.5, 0.9 * pu.spawnScale);
-      r.drawMesh('ring', m, { color: pu.def.rgb, emissive: pu.def.rgb, unlit: true, castShadow: false });
-      mat4.compose(m, pu.x, py + 0.02, pu.z, 0, 0, 0, 0.65 * pu.spawnScale, 2.2, 0.65 * pu.spawnScale);
-      r.drawMesh('beacon', m, { color: pu.def.rgb, emissive: pu.def.rgb, alpha: 0.18, unlit: true, noCull: true });
-      r.addPointLight(pu.x, py + 0.8, pu.z, 2.8, pu.def.rgb, 0.85);
+      mat4.compose(m, pu.x, py + 0.06, pu.z, 0, this.time * 2.5, 0, 0.68 * pu.spawnScale, 0.4, 0.68 * pu.spawnScale);
+      r.drawMesh('ring', m, { color: pu.def.rgb, emissive: pu.def.rgb, alpha: 0.48, unlit: true, castShadow: false });
+      if (pu.id === 'laser' || pu.id === 'nuke') {
+        mat4.compose(m, pu.x, py + 0.02, pu.z, 0, 0, 0, 0.55 * pu.spawnScale, 2.0, 0.55 * pu.spawnScale);
+        r.drawMesh('beacon', m, { color: pu.def.rgb, emissive: pu.def.rgb, alpha: 0.18, unlit: true, noCull: true });
+      }
     }
 
     // Bullets & Homing Missiles
@@ -5966,8 +5977,8 @@ export class BattleCityGame {
           y: this._proj[1],
           text: `${crown}${p.name || 'P' + (p.id + 1)}`,
           color: isLeader ? '#ffd166' : (p.colorHex || '#ffd166'),
-          size: isLeader ? 13 : 12,
-          alpha: 0.96
+          size: p.isBot ? 10.5 : (isLeader ? 13 : 12),
+          alpha: p.isBot ? 0.72 : 0.96
         });
       }
       if (p.hp < p.maxHp && mat4.project(this._proj, p.x, 1.08, p.z, this.renderer.vpMat, cw, ch)) {
