@@ -942,6 +942,12 @@ html, body {
 .lobby-swatch.active { border: 3px solid #fff; box-shadow: 0 0 12px rgba(255, 255, 255, 0.85); transform: scale(1.12); }
 .lobby-swatch:disabled { opacity: 0.25; cursor: not-allowed; }
 .lobby-room-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+#btn-lobby-ready.is-ready {
+  background: linear-gradient(135deg, #4ade80, #16a34a);
+  color: #04130a;
+  border-color: #bbf7d0;
+  box-shadow: 0 0 14px rgba(74, 222, 128, 0.45);
+}
 .dm-timer {
   font-size: 13px;
   font-weight: 950;

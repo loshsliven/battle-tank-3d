@@ -2,7 +2,7 @@
 
 import { mat4, clamp, lerp, lerpAngle, randRange } from './math.js?v=14';
 import { GRID_W, GRID_H, STAGES, THEMES, ENEMY_SPECS, POWERUP_DEFS, POWERUP_IDS, WEAPONS, DEATHMATCH_MAPS, COOP_MUTATORS } from './levels.js?v=66';
-import { PLAYER_COLORS, TANK_STYLES } from './net.js?v=61';
+import { PLAYER_COLORS, TANK_STYLES } from './net.js?v=67';
 import { RADIO_BANTER, PROP_QUIPS, CHASSIS_KITS, TRACK_KITS, ARMOR_KITS, TURRET_KITS, BARREL_STYLES } from './garage.js?v=45';
 import { pickQuip } from './characters.js?v=14';
 
@@ -395,6 +395,7 @@ export class BattleCityGame {
           tankStyle: prof?.tank || TANK_STYLES[i % TANK_STYLES.length].id
         });
         p.teamId = teamId;
+        p.netSlot = prof && typeof prof.slot === 'number' ? prof.slot : i;
         p.yaw = isTdm ? (teamId === 0 ? Math.PI * 0.5 : -Math.PI * 0.5) : Math.atan2(-sx, -sz);
         p.targetYaw = p.yaw;
         p.turretYaw = p.yaw;
@@ -413,6 +414,7 @@ export class BattleCityGame {
         const [sx, sz] = COOP_SPAWNS[i] || [0, CENTER_Z];
         const prof = roster && roster[i] ? roster[i] : null;
         const p = this._createPlayer(i, sx, sz, false, prof ? { name: prof.name, colorId: prof.color, tankStyle: prof.tank } : null);
+        p.netSlot = prof && typeof prof.slot === 'number' ? prof.slot : i;
         if (prev[i] && prev[i].keepAcrossStages) {
           p.lives = Math.max(2, prev[i].lives);
           p.tier = prev[i].tier;
@@ -1507,9 +1509,10 @@ export class BattleCityGame {
 
     // Guest Client-Side Prediction: predict ONLY our own tank locally while Host snapshots drive world!
     if (this.isRemoteClient) {
+      const c = input.getPlayerInput(0, 1);
+      this._lastClientInput = c;
       const me = this.players[this.localPlayerSlot];
       if (me && me.alive) {
-        const c = input.getPlayerInput(0, 1);
         const len = Math.hypot(c.x, c.z);
         if (len > 0.05) {
           const sp = 2.95 * (me.speedBonus || 1.0);
@@ -2028,7 +2031,7 @@ export class BattleCityGame {
       }
       ctrl = { x: mx, z: mz, fire: wantFire, alt: false, dash: false, emp: false, parry: false, blink: false, power: false, cycle: false };
     } else {
-      ctrl = input.getPlayerInput(p.id, this.numPlayers);
+      ctrl = input.getPlayerInput(p.id, this.numPlayers, p.netSlot);
     }
     // Aimed Teleport Blink trigger (T key) — rechargeable tactical power!
     if (ctrl.blink) {
@@ -5965,7 +5968,7 @@ export class BattleCityGame {
   }
 
   handlePeerDisconnect(slotId, name) {
-    const p = this.players[slotId];
+    const p = this.players.find(pl => pl.netSlot === slotId) || this.players[slotId];
     if (p && !p.isBot) {
       p.isBot = true;
       p.origName = p.name;
@@ -5975,7 +5978,7 @@ export class BattleCityGame {
   }
 
   handlePeerReconnect(slotId, name) {
-    const p = this.players[slotId];
+    const p = this.players.find(pl => pl.netSlot === slotId) || this.players[slotId];
     if (p) {
       p.isBot = false;
       p.name = name || p.origName || `P${slotId + 1}`;

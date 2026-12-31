@@ -6,12 +6,12 @@ import { registerAllModels } from './models.js?v=47';
 import { preloadCC0Models } from './gltf.js?v=38';
 import { SoundEngine, SOUND_PACKS, SFX_CATEGORIES } from './audio.js?v=50';
 import { STAGES, POWERUP_DEFS, ENEMY_SPECS, WEAPONS, DEATHMATCH_MAPS } from './levels.js?v=66';
-import { BattleCityGame } from './game.js?v=66';
+import { BattleCityGame } from './game.js?v=67';
 import { KeybindManager, ACTIONS, GLOBAL_ACTIONS, formatKeyCode } from './keybinds.js?v=50';
 import { GarageManager, PAINT_JOBS, SPRAY_PATTERNS, TOPPERS, CHASSIS_KITS, TRACK_KITS, ARMOR_KITS, TURRET_KITS, BARREL_STYLES, UPGRADE_DEFS, BLINK_COST, MAX_BLINK_CHARGES } from './garage.js?v=45';
 import { getWeaponSvg } from './weaponIcons.js?v=39';
 import { CAMPAIGN_MISSIONS, ProgressManager, formatTime } from './campaign.js?v=14';
-import { NetworkAdapter, PLAYER_COLORS, TANK_STYLES } from './net.js?v=61';
+import { NetworkAdapter, PLAYER_COLORS, TANK_STYLES } from './net.js?v=67';
 import { CHARACTERS, getPortraitSvg } from './characters.js?v=14';
 
 class InputManager {
@@ -124,7 +124,7 @@ class InputManager {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
-  getPlayerInput(id, numPlayers) {
+  getPlayerInput(id, numPlayers, netSlot = null) {
     const k = this.keys;
     const cfg = this.keybinds.data;
     const rMode = cfg.options.rightClickMode || 'secondary';
@@ -206,11 +206,24 @@ class InputManager {
       if (pad2.buttons[1]?.pressed) dash = true;
       if (pad2.buttons[3]?.pressed) emp = true;
     }
-    if (this.net && this.net.role === 'host' && this.net.playerCount > 1) {
-      const ri = (this.net.remoteInputs && this.net.remoteInputs[id]) || (id === 1 ? this.net.remoteInput : null);
-      if (ri && (ri.x || ri.z || ri.fire || ri.alt || ri.dash || ri.emp || ri.parry || ri.blink)) {
-        return ri;
+    if (this.net && this.net.role === 'host' && this.net.isInLobby()) {
+      const slotKey = typeof netSlot === 'number' ? netSlot : id;
+      const ri = (this.net.remoteInputs && this.net.remoteInputs[slotKey]) || (slotKey === 1 ? this.net.remoteInput : null);
+      if (ri) {
+        const out = {
+          x: ri.x || 0, z: ri.z || 0,
+          fire: !!ri.fire, alt: !!ri.alt,
+          dash: !!ri.dash, emp: !!ri.emp,
+          parry: !!ri.parry, blink: !!ri.blink,
+          power: !!ri.power, cancel: !!ri.cancel,
+          confirmBlink: !!ri.confirmBlink, cycle: !!ri.cycle
+        };
+        // Consume one-shot triggers on host so a single guest press doesn't repeat across frames
+        ri.dash = false; ri.emp = false; ri.parry = false; ri.blink = false;
+        ri.power = false; ri.cancel = false; ri.confirmBlink = false; ri.cycle = false;
+        return out;
       }
+      return { x: 0, z: 0, fire: false, alt: false, dash: false, emp: false, parry: false, blink: false, power: false, cancel: false, confirmBlink: false, cycle: false };
     }
     return { x: mx, z: mz, fire, alt, dash, emp, parry: false, blink: false, power: false, cycle: false };
   }
@@ -903,10 +916,14 @@ function boot() {
 
   function populateMapSelect(mode, curIdx = 0) {
     if (!lobbyMapSelect) return;
-    if (mode !== 'campaign') {
-      lobbyMapSelect.innerHTML = DEATHMATCH_MAPS.map((m, i) => `<option value="${i}">${m.name} (${m.theme.toUpperCase()})</option>`).join('');
-    } else {
-      lobbyMapSelect.innerHTML = STAGES.map((s, i) => `<option value="${i}">OP-${String(i + 1).padStart(2, '0')} · ${s.shapeName} (${s.theme.toUpperCase()})</option>`).join('');
+    const modeKey = mode === 'campaign' ? 'campaign' : 'pvp';
+    if (lobbyMapSelect.dataset.modeKey !== modeKey) {
+      lobbyMapSelect.dataset.modeKey = modeKey;
+      if (modeKey === 'pvp') {
+        lobbyMapSelect.innerHTML = DEATHMATCH_MAPS.map((m, i) => `<option value="${i}">${m.name} (${m.theme.toUpperCase()})</option>`).join('');
+      } else {
+        lobbyMapSelect.innerHTML = STAGES.map((s, i) => `<option value="${i}">OP-${String(i + 1).padStart(2, '0')} · ${s.shapeName} (${s.theme.toUpperCase()})</option>`).join('');
+      }
     }
     lobbyMapSelect.value = String(curIdx || 0);
   }
@@ -933,6 +950,14 @@ function boot() {
     document.getElementById('net-time-select')?.classList.toggle('hidden', pr.mode === 'campaign');
     if (isHost) {
       populateMapSelect(pr.mode, mapIdx);
+      if (pr.settings) {
+        const timeSel = document.getElementById('net-time-select');
+        const aiSel = document.getElementById('net-ai-select');
+        const bfSel = document.getElementById('net-botfill-select');
+        if (timeSel && pr.settings.dmTime != null) timeSel.value = String(pr.settings.dmTime);
+        if (aiSel && pr.settings.aiCap != null) aiSel.value = String(pr.settings.aiCap);
+        if (bfSel && pr.settings.botFill != null) bfSel.value = pr.settings.botFill ? '1' : '0';
+      }
     } else if (lobbyGuestMap) {
       const modeLbl = pr.mode === 'tdm' ? '⚔ 2v2 TEAM DM' : pr.mode === 'koth' ? '🏁 KING OF THE HILL' : pr.mode === 'campaign' ? '🛡 CO-OP' : '🔥 DEATHMATCH';
       const mName = isPvp
@@ -1015,20 +1040,31 @@ function boot() {
       lobbyReadyBtn.classList.toggle('is-ready', !!pr.localReady);
     }
     if (netStartBtn) {
+      const canStart = pr.canStart !== undefined ? !!pr.canStart : !!pr.allReady;
       netStartBtn.classList.toggle('hidden', !isHost);
-      netStartBtn.disabled = !pr.allReady;
-      netStartBtn.textContent = pr.allReady ? '▶ START MATCH' : 'WAITING FOR ALL READY...';
+      netStartBtn.disabled = !canStart;
+      if (canStart) {
+        netStartBtn.textContent = '▶ START MATCH';
+      } else if (pr.guestCount > 0) {
+        netStartBtn.textContent = `WAITING FOR PLAYERS (${pr.guestReadyCount || 0}/${pr.guestCount} READY)...`;
+      } else {
+        netStartBtn.textContent = 'WAITING FOR ALL READY...';
+      }
     }
   }
 
   function openMatchmakingLobby(defaultMode = 'deathmatch') {
-    lobbyMode = defaultMode === 'campaign' ? 'campaign' : 'deathmatch';
+    lobbyMode = ['deathmatch', 'tdm', 'koth', 'campaign'].includes(defaultMode) ? defaultMode : 'deathmatch';
     document.querySelectorAll('[data-netmode]').forEach(b => b.classList.toggle('active', b.dataset.netmode === lobbyMode));
     const titleEl = document.getElementById('lobby-title');
     if (titleEl) titleEl.textContent = lobbyMode === 'deathmatch' ? 'CHAOS DEATHMATCH LOBBY' : 'ONLINE 1–4P LOBBY';
     ui.el.title.classList.add('hidden');
     onlineOverlay.classList.remove('hidden');
-    renderLobbyRoom({ inLobby: net.isInLobby(), role: net.role, code: net.lobbyCode, mode: net.matchMode, stageIdx: net.stageIdx, dmMapIdx: net.dmMapIdx, roster: Object.values(net.roster), localReady: net.localReady, allReady: net.allReady() });
+    if (net.isInLobby()) {
+      net._emitPresence();
+    } else {
+      renderLobbyRoom({ inLobby: false });
+    }
   }
 
   net.onStatusChange = (text) => {
@@ -1059,10 +1095,14 @@ function boot() {
     coopBar?.classList.add('hidden');
     game.splitScreen = false;
     const count = Array.isArray(rosterList) && rosterList.length ? rosterList.length : net.playerCount;
+    const localIdx = Array.isArray(rosterList) && rosterList.length
+      ? Math.max(0, rosterList.findIndex(r => r.slot === net.slotId))
+      : 0;
     document.getElementById('btn-sb-lobby')?.classList.toggle('hidden', !net.isInLobby());
+    document.getElementById('btn-sb-rematch')?.classList.toggle('hidden', net.role === 'client');
     game.startGame(count, stageIdx, mode || 'deathmatch', {
       roster: rosterList,
-      localSlot: net.slotId,
+      localSlot: localIdx,
       dmMapIdx,
       settings: settings || net.matchSettings,
       isClient: net.role === 'client'
@@ -1111,12 +1151,15 @@ function boot() {
       listEl.innerHTML = `<div style="font-size:11px;color:#64748b;margin-top:4px;">No open rooms yet — click ★ HOST MATCH!</div>`;
       return;
     }
-    listEl.innerHTML = rooms.map(r => `
+    listEl.innerHTML = rooms.map(r => {
+      const mBadge = r.mode === 'tdm' ? '⚔ 2v2 TDM' : r.mode === 'koth' ? '🏁 KOTH' : r.mode === 'campaign' ? '🛡 CO-OP' : '🔥 FFA';
+      return `
       <div class="lobby-open-row">
-        <span><strong>${r.code}</strong> · ${r.hostName} · ${r.mode === 'deathmatch' ? '🔥 DM' : '🛡 CO-OP'} (${r.count}/${r.max})</span>
+        <span><strong>${r.code}</strong> · ${r.hostName} · ${mBadge} (${r.count}/${r.max})</span>
         <button type="button" class="btn-secondary small" data-quickjoin="${r.code}" style="padding:2px 8px;font-size:10px;">JOIN</button>
       </div>
-    `).join('');
+    `;
+    }).join('');
     listEl.querySelectorAll('[data-quickjoin]').forEach(btn => {
       btn.onclick = () => {
         audio.unlock(); audio.playMenuConfirm();
@@ -1163,6 +1206,12 @@ function boot() {
     const nm = (lobbyNameInput?.value || '').trim() || 'PLAYER';
     net.setLocalProfile({ name: nm });
     net.joinLobby(document.getElementById('net-join-input').value, nm);
+  });
+  document.getElementById('net-join-input')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      document.getElementById('btn-net-join')?.click();
+    }
   });
   document.getElementById('btn-net-copy')?.addEventListener('click', () => {
     if (net.lobbyCode && navigator.clipboard) {
@@ -1238,10 +1287,16 @@ function boot() {
   // Full Scoreboard Overlay Buttons (Rematch / Hangar / Title) + Hold TAB in-match to peek!
   document.getElementById('btn-sb-rematch')?.addEventListener('click', () => {
     document.getElementById('scoreboard-overlay')?.classList.add('hidden');
-    if (net.isOnlineCoop() && net.role === 'host') {
-      net.startMatch(0, 'deathmatch');
+    if (net.isInLobby() && net.role === 'host') {
+      if (net.matchMode !== 'campaign') {
+        net.dmMapIdx = (net.dmMapIdx + 1) % DEATHMATCH_MAPS.length;
+      }
+      net.startMatch(true);
+    } else if (net.role === 'client') {
+      net.returnToLobby();
     } else {
-      game.startGame(net.isOnlineCoop() ? net.playerCount : 1, 0, 'deathmatch');
+      const mode = game.dmVariant === 'tdm' ? 'tdm' : game.dmVariant === 'koth' ? 'koth' : 'deathmatch';
+      game.startGame(1, 0, mode);
     }
   });
   document.getElementById('btn-sb-hangar')?.addEventListener('click', () => {
@@ -1529,7 +1584,7 @@ function boot() {
     ui.el.title.classList.add('hidden');
     ui.el.clear.classList.add('hidden');
     garageOverlay.classList.remove('hidden');
-    if (net && net.isOnlineCoop()) {
+    if (net && net.isInLobby()) {
       const tObj = ARMORY_TABS.find(x => x.id === activeGarTab);
       net.sendActivity(`In Hangar · ${tObj ? tObj.label : 'Customizing'}`);
     }
@@ -1540,8 +1595,8 @@ function boot() {
     garageOverlay.classList.add('hidden');
     if (returnFromGarageTo === 'clear') {
       ui.setScreen('clear');
-      if (net && net.isOnlineCoop()) net.sendActivity('Victory Debrief');
-    } else if (net && net.isOnlineCoop()) {
+      if (net && net.isInLobby()) net.sendActivity('Victory Debrief');
+    } else if (net && net.isInLobby()) {
       onlineOverlay.classList.remove('hidden');
       net.sendActivity('In Lobby');
     } else {
@@ -2503,7 +2558,40 @@ function boot() {
     if (sdEl) sdEl.classList.toggle('hidden', !(game.splitScreen && game.numPlayers === 2 && (game.mode === 'playing' || game.mode === 'intro')));
     // Broadcast online co-op snapshots / client inputs
     if (net.role === 'client' && game.mode === 'playing') {
-      net.sendClientInput(input.getPlayerInput(0, 1));
+      const ci = game._lastClientInput || input.getPlayerInput(0, 1);
+      game._lastClientInput = null;
+      if (ci) {
+        if (ci.dash) queuedClientTriggers.dash = true;
+        if (ci.emp) queuedClientTriggers.emp = true;
+        if (ci.parry) queuedClientTriggers.parry = true;
+        if (ci.blink) queuedClientTriggers.blink = true;
+        if (ci.power) queuedClientTriggers.power = true;
+        if (ci.cancel) queuedClientTriggers.cancel = true;
+        if (ci.confirmBlink) queuedClientTriggers.confirmBlink = true;
+        if (ci.cycle) queuedClientTriggers.cycle = true;
+        const hasTrigger = queuedClientTriggers.dash || queuedClientTriggers.emp || queuedClientTriggers.parry ||
+          queuedClientTriggers.blink || queuedClientTriggers.power || queuedClientTriggers.cancel ||
+          queuedClientTriggers.confirmBlink || queuedClientTriggers.cycle;
+        const inputTick = Math.floor(now / 33);
+        if (hasTrigger || inputTick !== lastInputTick) {
+          lastInputTick = inputTick;
+          net.sendClientInput({
+            ...ci,
+            dash: ci.dash || queuedClientTriggers.dash,
+            emp: ci.emp || queuedClientTriggers.emp,
+            parry: ci.parry || queuedClientTriggers.parry,
+            blink: ci.blink || queuedClientTriggers.blink,
+            power: ci.power || queuedClientTriggers.power,
+            cancel: ci.cancel || queuedClientTriggers.cancel,
+            confirmBlink: ci.confirmBlink || queuedClientTriggers.confirmBlink,
+            cycle: ci.cycle || queuedClientTriggers.cycle
+          });
+          queuedClientTriggers.dash = false; queuedClientTriggers.emp = false;
+          queuedClientTriggers.parry = false; queuedClientTriggers.blink = false;
+          queuedClientTriggers.power = false; queuedClientTriggers.cancel = false;
+          queuedClientTriggers.confirmBlink = false; queuedClientTriggers.cycle = false;
+        }
+      }
     } else if (net.role === 'host' && game.mode === 'playing' && Math.floor(now / 50) !== lastSnapTick) {
       lastSnapTick = Math.floor(now / 50);
       net.sendHostSnapshot(game.getSnapshot());
@@ -2511,6 +2599,8 @@ function boot() {
     requestAnimationFrame(frame);
   }
   let lastSnapTick = 0;
+  let lastInputTick = 0;
+  const queuedClientTriggers = { dash: false, emp: false, parry: false, blink: false, power: false, cancel: false, confirmBlink: false, cycle: false };
   requestAnimationFrame(frame);
 }
 

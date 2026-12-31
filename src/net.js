@@ -31,6 +31,7 @@ export class NetworkAdapter {
     this.role = 'offline'; // 'offline' | 'host' | 'client'
     this.slotId = 0;
     this.lobbyCode = '';
+    this.hostToken = '';
     this.ws = null;
     this.channel = null;
     this.stageIdx = 0;
@@ -49,6 +50,7 @@ export class NetworkAdapter {
     this.pingMs = null;
     this._pingTimer = null;
     this._reconnectTimer = null;
+    this._joinTimeout = null;
     this._manualLeave = false;
     this.presenceWs = null;
     this.onlineTotal = 1;
@@ -99,7 +101,7 @@ export class NetworkAdapter {
         code: this.lobbyCode,
         hostName: this.localName,
         mode: this.matchMode,
-        mapName: mapName || (this.matchMode === 'deathmatch' ? `DM Map ${this.dmMapIdx + 1}` : `OP-${this.stageIdx + 1}`),
+        mapName: mapName || (this.matchMode !== 'campaign' ? `DM Map ${this.dmMapIdx + 1}` : `OP-${this.stageIdx + 1}`),
         count: remove ? 0 : this.playerCount,
         remove
       })
@@ -133,9 +135,38 @@ export class NetworkAdapter {
     return this.role === 'host' || this.role === 'client';
   }
 
+  _ensureHostRoster() {
+    if (this.role !== 'host') return;
+    this.slotId = 0;
+    if (!this.roster[0]) {
+      this.roster[0] = {
+        slot: 0,
+        name: this.localName,
+        color: this.localColor,
+        tank: this.localTank,
+        activity: this.localActivity || 'In Lobby',
+        ready: !!this.localReady
+      };
+    } else {
+      this.roster[0].slot = 0;
+      this.roster[0].name = this.localName;
+      this.roster[0].color = this.localColor;
+      this.roster[0].tank = this.localTank;
+    }
+  }
+
   allReady() {
     const members = Object.values(this.roster);
-    return members.length >= 1 && members.every(m => m.ready);
+    return members.length >= 1 && members.every(m => !!m.ready);
+  }
+
+  allGuestsReady() {
+    const guests = Object.values(this.roster).filter(m => m.slot !== 0);
+    return guests.every(m => !!m.ready);
+  }
+
+  canStartMatch() {
+    return this.role === 'host' && Object.keys(this.roster).length >= 1 && this.allGuestsReady();
   }
 
   getTakenColors(exceptSlot = null) {
@@ -173,6 +204,7 @@ export class NetworkAdapter {
       if (!taken.has(color)) this.localColor = color;
     }
     if (tank) this.localTank = tank;
+    if (this.role === 'host') this._ensureHostRoster();
     if (this.roster[this.slotId]) {
       this.roster[this.slotId].name = this.localName;
       this.roster[this.slotId].color = this.localColor;
@@ -208,6 +240,7 @@ export class NetworkAdapter {
     this.role = 'host';
     this.slotId = 0;
     this.lobbyCode = this._genCode();
+    this.hostToken = Math.random().toString(36).slice(2, 12);
     const valid = ['deathmatch', 'tdm', 'koth', 'campaign'];
     this.matchMode = valid.includes(mode) ? mode : 'deathmatch';
     if (this.matchMode === 'campaign') this.stageIdx = mapIdx;
@@ -228,7 +261,10 @@ export class NetworkAdapter {
 
   joinLobby(code, name = null) {
     const clean = String(code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
-    if (!clean) return false;
+    if (!clean) {
+      this._emitStatus('Enter a valid 4-letter Room Code to join.');
+      return false;
+    }
     this.leave();
     this._manualLeave = false;
     this.role = 'client';
@@ -238,19 +274,25 @@ export class NetworkAdapter {
     this.localActivity = 'In Lobby';
     this.localReady = false;
     this.roster = {};
-    this._openSocket(clean, () => {
-      this._send({ type: 'join', name: this.localName, color: this.localColor, tank: this.localTank });
-    });
+    // Wait for server's authoritative 'slot' message before sending 'join' (avoids duplicate joins & wrong slot IDs)
+    this._openSocket(clean);
+    this._joinTimeout = setTimeout(() => {
+      if (this.role === 'client' && Object.keys(this.roster).length === 0) {
+        this._send({ type: 'request_sync' });
+        this._emitStatus(`Still syncing Room ${clean}... waiting for host response.`);
+      }
+    }, 4000);
     this._emitStatus(`Connecting to Room ${clean}...`);
     this._emitPresence();
     return true;
   }
 
-  startMatch() {
-    if (this.role !== 'host') return;
-    if (!this.allReady()) {
+  startMatch(force = false) {
+    if (this.role !== 'host') return false;
+    this._ensureHostRoster();
+    if (!force && !this.allGuestsReady()) {
       this._emitStatus('Waiting for all players to press READY!');
-      return;
+      return false;
     }
     this.localReady = false;
     for (const p of Object.values(this.roster)) p.ready = false;
@@ -265,10 +307,12 @@ export class NetworkAdapter {
     });
     this._emitPresence();
     if (this.onStartMatch) this.onStartMatch(this.stageIdx, this.matchMode, rosterList, this.dmMapIdx, this.matchSettings);
+    return true;
   }
 
   sendActivity(text) {
     this.localActivity = text;
+    if (this.role === 'host') this._ensureHostRoster();
     if (this.roster[this.slotId]) this.roster[this.slotId].activity = text;
     if (this.role !== 'offline') {
       this._send({ type: 'activity', slot: this.slotId, text });
@@ -280,15 +324,40 @@ export class NetworkAdapter {
   setReady(ready) {
     if (this.role === 'offline') return;
     this.localReady = !!ready;
-    if (this.roster[this.slotId]) this.roster[this.slotId].ready = this.localReady;
-    this._send({ type: 'ready', slot: this.slotId, ready: this.localReady });
-    if (this.role === 'host') this._broadcastRoster();
+    if (this.role === 'host') {
+      this._ensureHostRoster();
+      this.roster[0].ready = this.localReady;
+      this._broadcastRoster();
+    } else {
+      if (this.roster[this.slotId]) this.roster[this.slotId].ready = this.localReady;
+      this._send({ type: 'ready', slot: this.slotId, ready: this.localReady });
+    }
+    this._emitPresence();
+  }
+
+  _abortJoin(message) {
+    this._manualLeave = true;
+    if (this._reconnectTimer) { clearTimeout(this._reconnectTimer); this._reconnectTimer = null; }
+    if (this._joinTimeout) { clearTimeout(this._joinTimeout); this._joinTimeout = null; }
+    if (this._pingTimer) { clearInterval(this._pingTimer); this._pingTimer = null; }
+    if (this.ws) { try { this.ws.close(); } catch {} this.ws = null; }
+    if (this.channel) { try { this.channel.close(); } catch {} this.channel = null; }
+    this.role = 'offline';
+    this.slotId = 0;
+    this.lobbyCode = '';
+    this.roster = {};
+    this.localReady = false;
+    this.localActivity = 'Offline';
+    this.pingMs = null;
+    if (this.onPingChange) this.onPingChange(null);
+    this._emitStatus(message);
     this._emitPresence();
   }
 
   leave() {
     this._manualLeave = true;
     if (this._reconnectTimer) { clearTimeout(this._reconnectTimer); this._reconnectTimer = null; }
+    if (this._joinTimeout) { clearTimeout(this._joinTimeout); this._joinTimeout = null; }
     if (this._pingTimer) { clearInterval(this._pingTimer); this._pingTimer = null; }
     this._registerRoom(true);
     this.pingMs = null;
@@ -304,6 +373,7 @@ export class NetworkAdapter {
     this.role = 'offline';
     this.slotId = 0;
     this.lobbyCode = '';
+    this.hostToken = '';
     this.roster = {};
     this.localReady = false;
     this.localActivity = 'Offline';
@@ -346,12 +416,22 @@ export class NetworkAdapter {
 
   _openSocket(code, onOpenCb = null, reclaimSlot = null) {
     try {
-      const qs = typeof reclaimSlot === 'number' ? `?reclaim=${reclaimSlot}` : '';
+      const params = new URLSearchParams();
+      if (this.role === 'host') {
+        params.set('role', 'host');
+        if (this.hostToken) params.set('token', this.hostToken);
+      } else if (this.role === 'client') {
+        params.set('role', 'client');
+        if (typeof reclaimSlot === 'number' && reclaimSlot >= 1) params.set('reclaim', String(reclaimSlot));
+      }
+      const qs = params.toString() ? `?${params.toString()}` : '';
       const ws = new WebSocket(`${RELAY_WS_BASE}${encodeURIComponent(code)}${qs}`);
       this.ws = ws;
       ws.onopen = () => {
+        if (this.ws !== ws) return;
         if (this._reconnectTimer) { clearTimeout(this._reconnectTimer); this._reconnectTimer = null; }
         if (this.role === 'host') {
+          this._ensureHostRoster();
           this._emitStatus(`Room ${code} LIVE · Waiting for players to join & ready up`);
           this._registerRoom(false);
         } else {
@@ -368,20 +448,23 @@ export class NetworkAdapter {
         if (onOpenCb) onOpenCb();
       };
       ws.onmessage = (ev) => {
+        if (this.ws !== ws) return;
         try { this._handleMessage(JSON.parse(ev.data)); } catch {}
       };
-      ws.onerror = () => this._emitStatus('Relay connection hiccup — attempting reconnect...');
-      ws.onclose = () => {
-        if (this.ws === ws) this.ws = null;
+      ws.onerror = () => {
+        if (this.ws !== ws) return;
+        this._emitStatus('Relay connection hiccup — attempting reconnect...');
+      };
+      ws.onclose = (ev) => {
+        if (this.ws !== ws) return;
+        this.ws = null;
+        // Do not auto-reconnect if manually left or server explicitly rejected (4004 no_host / 1008 full)
+        if (ev && (ev.code === 4004 || ev.code === 1008)) return;
         if (!this._manualLeave && this.role !== 'offline' && this.lobbyCode) {
           this._emitStatus(`Reconnecting to Room ${this.lobbyCode}...`);
           this._reconnectTimer = setTimeout(() => {
             if (!this._manualLeave && this.role !== 'offline' && this.lobbyCode) {
-              this._openSocket(this.lobbyCode, () => {
-                if (this.role === 'client') {
-                  this._send({ type: 'join', slot: this.slotId, name: this.localName, color: this.localColor, tank: this.localTank, reclaimed: true });
-                }
-              }, this.slotId);
+              this._openSocket(this.lobbyCode, null, this.role === 'client' ? this.slotId : 0);
             }
           }, 1800);
         }
@@ -415,14 +498,42 @@ export class NetworkAdapter {
       if (this.onReturnLobby) this.onReturnLobby();
       return;
     }
+    if (msg.type === 'no_host') {
+      const code = this.lobbyCode;
+      this._abortJoin(`Room ${code} not found or the host has already left.`);
+      return;
+    }
     if (msg.type === 'full') {
-      this._emitStatus(`Room ${this.lobbyCode} is full (4/4).`);
+      const code = this.lobbyCode;
+      this._abortJoin(`Room ${code} is full (4/4).`);
+      return;
+    }
+    if (msg.type === 'room_exists' && this.role === 'host') {
+      // Extremely rare 4-char code collision: silently generate a new code and reconnect
+      this.lobbyCode = this._genCode();
+      this._openSocket(this.lobbyCode);
+      this._registerRoom(false);
+      this._emitPresence();
       return;
     }
     if (msg.type === 'slot') {
-      this.slotId = msg.slot || 0;
-      if (this.role === 'client') {
-        this._send({ type: 'join', slot: this.slotId, name: this.localName, color: this.localColor, tank: this.localTank });
+      if (this.role === 'host') {
+        // Host is ALWAYS slot 0; never let a relay slot message overwrite host's slotId!
+        this.slotId = 0;
+        this._ensureHostRoster();
+        this._broadcastRoster();
+        this._emitPresence();
+      } else if (this.role === 'client') {
+        this.slotId = typeof msg.slot === 'number' && msg.slot >= 1 ? msg.slot : 1;
+        this._send({
+          type: 'join',
+          slot: this.slotId,
+          name: this.localName,
+          color: this.localColor,
+          tank: this.localTank,
+          ready: this.localReady,
+          reclaimed: !!msg.reclaimed
+        });
       }
       return;
     }
@@ -455,8 +566,16 @@ export class NetworkAdapter {
     }
 
     if (this.role === 'host') {
+      if (msg.type === 'request_sync') {
+        this._ensureHostRoster();
+        this._broadcastRoster();
+        return;
+      }
       const sl = typeof msg.fromSlot === 'number' ? msg.fromSlot : (msg.slot || 1);
+      // Never allow any remote message to overwrite Host's slot 0!
+      if (sl === 0) return;
       if (msg.type === 'join') {
+        const existing = this.roster[sl];
         const freeCol = this._pickFreeColor(msg.color);
         this.roster[sl] = {
           slot: sl,
@@ -464,10 +583,11 @@ export class NetworkAdapter {
           color: freeCol,
           tank: msg.tank || TANK_STYLES[0].id,
           activity: 'In Lobby',
-          ready: false
+          ready: msg.reclaimed ? !!(msg.ready ?? existing?.ready) : !!msg.ready
         };
         if (msg.reclaimed && this.onPeerReconnect) this.onPeerReconnect(sl, this.roster[sl].name);
         this._broadcastRoster();
+        this._registerRoom(false);
         this._emitStatus(`${this.roster[sl].name} ${msg.reclaimed ? 'reconnected to' : 'joined'} Room ${this.lobbyCode} (${this.playerCount}/4)!`);
         this._emitPresence();
       } else if (msg.type === 'profile' && this.roster[sl]) {
@@ -477,8 +597,19 @@ export class NetworkAdapter {
         if (msg.tank) this.roster[sl].tank = msg.tank;
         this._broadcastRoster();
         this._emitPresence();
-      } else if (msg.type === 'ready' && this.roster[sl]) {
-        this.roster[sl].ready = !!msg.ready;
+      } else if (msg.type === 'ready') {
+        if (!this.roster[sl]) {
+          this.roster[sl] = {
+            slot: sl,
+            name: `P${sl + 1}`,
+            color: this._pickFreeColor(null),
+            tank: TANK_STYLES[0].id,
+            activity: 'In Lobby',
+            ready: !!msg.ready
+          };
+        } else {
+          this.roster[sl].ready = !!msg.ready;
+        }
         this._broadcastRoster();
         this._emitPresence();
       } else if (msg.type === 'activity' && this.roster[sl]) {
@@ -491,6 +622,7 @@ export class NetworkAdapter {
       }
     } else if (this.role === 'client') {
       if (msg.type === 'roster_sync' && msg.roster) {
+        if (this._joinTimeout) { clearTimeout(this._joinTimeout); this._joinTimeout = null; }
         this.roster = msg.roster;
         if (this.roster[this.slotId]) {
           this.localColor = this.roster[this.slotId].color;
@@ -525,6 +657,8 @@ export class NetworkAdapter {
 
   _emitPresence() {
     if (this.onPresenceChange) {
+      const sortedRoster = Object.values(this.roster).sort((a, b) => a.slot - b.slot);
+      const guests = sortedRoster.filter(m => m.slot !== 0);
       this.onPresenceChange({
         inLobby: this.isInLobby(),
         online: this.isOnlineCoop(),
@@ -535,9 +669,13 @@ export class NetworkAdapter {
         settings: this.matchSettings,
         stageIdx: this.stageIdx,
         dmMapIdx: this.dmMapIdx,
-        roster: Object.values(this.roster).sort((a, b) => a.slot - b.slot),
+        roster: sortedRoster,
         localReady: this.localReady,
-        allReady: this.allReady()
+        allReady: this.allReady(),
+        allGuestsReady: this.allGuestsReady(),
+        canStart: this.canStartMatch(),
+        guestCount: guests.length,
+        guestReadyCount: guests.filter(m => !!m.ready).length
       });
     }
   }

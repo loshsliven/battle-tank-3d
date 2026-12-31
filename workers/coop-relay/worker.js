@@ -14,7 +14,7 @@ export class LobbyDirectory {
   _pruneRooms() {
     const now = Date.now();
     for (const [k, r] of this.rooms) {
-      if (now - r.updatedAt > 90000 || r.count <= 0) this.rooms.delete(k);
+      if (now - r.updatedAt > 25000 || r.count <= 0) this.rooms.delete(k);
     }
   }
 
@@ -86,13 +86,16 @@ export class LobbyDirectory {
 }
 
 export class LobbyRoom {
-  constructor(state) {
+  constructor(state, env) {
     this.state = state;
+    this.env = env;
     this.slots = new Map();
+    this.hostToken = null;
+    this.roomCode = '';
   }
 
-  _nextFreeSlot() {
-    for (let i = 0; i < 4; i++) {
+  _nextFreeSlot(startSlot = 0) {
+    for (let i = startSlot; i < 4; i++) {
       if (!this.slots.has(i)) return i;
     }
     return -1;
@@ -107,30 +110,95 @@ export class LobbyRoom {
     }
   }
 
+  _unregisterRoomFromDirectory() {
+    if (!this.env || !this.env.LOBBY_DIRECTORY || !this.roomCode) return;
+    try {
+      const id = this.env.LOBBY_DIRECTORY.idFromName('global');
+      const stub = this.env.LOBBY_DIRECTORY.get(id);
+      stub.fetch('https://internal/register', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ code: this.roomCode, remove: true, count: 0 })
+      }).catch(() => {});
+    } catch {}
+  }
+
   async fetch(request) {
     if (request.headers.get('Upgrade') !== 'websocket') {
-      return new Response(JSON.stringify({ ok: true, players: this.slots.size, max: 4 }), { headers: CORS });
+      return new Response(JSON.stringify({ ok: true, players: this.slots.size, max: 4, hasHost: this.slots.has(0) }), { headers: CORS });
     }
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     server.accept();
 
     const reqUrl = new URL(request.url);
+    const codeMatch = /^\/room\/([A-Za-z0-9_-]{2,12})/.exec(reqUrl.pathname);
+    if (codeMatch) this.roomCode = codeMatch[1].toUpperCase();
+
+    const role = reqUrl.searchParams.get('role'); // 'host' | 'client' | null (legacy)
+    const token = reqUrl.searchParams.get('token') || '';
     const reqReclaim = reqUrl.searchParams.get('reclaim');
     let slot = -1;
-    if (reqReclaim !== null && /^\d+$/.test(reqReclaim)) {
-      const want = Number(reqReclaim);
-      if (want >= 0 && want < 4 && !this.slots.has(want)) slot = want;
-    }
-    if (slot < 0) slot = this._nextFreeSlot();
-    if (slot < 0) {
-      server.send(JSON.stringify({ type: 'full', max: 4 }));
-      server.close(1008, 'Room full (4/4)');
-      return new Response(null, { status: 101, webSocket: client });
+    let reclaimed = false;
+
+    if (role === 'host') {
+      if (this.slots.has(0)) {
+        if (token && this.hostToken && token === this.hostToken) {
+          // Same host reconnecting — evict stale socket cleanly without firing host_left
+          const oldWs = this.slots.get(0);
+          slot = 0;
+          reclaimed = true;
+          this.slots.set(0, server);
+          try { oldWs.close(1000, 'Host reconnected'); } catch {}
+        } else {
+          server.send(JSON.stringify({ type: 'room_exists' }));
+          server.close(1008, 'Room code already active');
+          return new Response(null, { status: 101, webSocket: client });
+        }
+      } else {
+        slot = 0;
+        this.hostToken = token || null;
+        this.slots.set(0, server);
+      }
+    } else if (role === 'client') {
+      if (!this.slots.has(0)) {
+        server.send(JSON.stringify({ type: 'no_host' }));
+        server.close(4004, 'Room not found or host offline');
+        return new Response(null, { status: 101, webSocket: client });
+      }
+      if (reqReclaim !== null && /^\d+$/.test(reqReclaim)) {
+        const want = Number(reqReclaim);
+        if (want >= 1 && want < 4 && !this.slots.has(want)) {
+          slot = want;
+          reclaimed = true;
+        }
+      }
+      if (slot < 0) slot = this._nextFreeSlot(1);
+      if (slot < 0) {
+        server.send(JSON.stringify({ type: 'full', max: 4 }));
+        server.close(1008, 'Room full (4/4)');
+        return new Response(null, { status: 101, webSocket: client });
+      }
+      this.slots.set(slot, server);
+    } else {
+      // Legacy fallback for older clients without ?role=
+      if (reqReclaim !== null && /^\d+$/.test(reqReclaim)) {
+        const want = Number(reqReclaim);
+        if (want >= 0 && want < 4 && !this.slots.has(want)) {
+          slot = want;
+          reclaimed = true;
+        }
+      }
+      if (slot < 0) slot = this._nextFreeSlot(0);
+      if (slot < 0) {
+        server.send(JSON.stringify({ type: 'full', max: 4 }));
+        server.close(1008, 'Room full (4/4)');
+        return new Response(null, { status: 101, webSocket: client });
+      }
+      this.slots.set(slot, server);
     }
 
-    this.slots.set(slot, server);
-    server.send(JSON.stringify({ type: 'slot', slot, count: this.slots.size, reclaimed: reqReclaim !== null && Number(reqReclaim) === slot }));
+    server.send(JSON.stringify({ type: 'slot', slot, count: this.slots.size, reclaimed }));
 
     server.addEventListener('message', (ev) => {
       try {
@@ -156,7 +224,13 @@ export class LobbyRoom {
     const cleanup = () => {
       if (this.slots.get(slot) === server) {
         this.slots.delete(slot);
-        this._broadcast({ type: slot === 0 ? 'host_left' : 'leave', fromSlot: slot, count: this.slots.size });
+        if (slot === 0) {
+          this.hostToken = null;
+          this._unregisterRoomFromDirectory();
+          this._broadcast({ type: 'host_left', fromSlot: 0, count: this.slots.size });
+        } else {
+          this._broadcast({ type: 'leave', fromSlot: slot, count: this.slots.size });
+        }
       }
     };
 
@@ -179,7 +253,7 @@ export default {
       });
     }
     if (url.pathname === '/health') {
-      return new Response(JSON.stringify({ ok: true, service: 'battle-tank-coop-relay', maxPlayers: 4, presence: true }), { headers: CORS });
+      return new Response(JSON.stringify({ ok: true, service: 'battle-tank-coop-relay', maxPlayers: 4, presence: true, reclaim: true, roleIsolation: true }), { headers: CORS });
     }
     if (url.pathname === '/presence' || url.pathname === '/directory' || url.pathname === '/register') {
       const id = env.LOBBY_DIRECTORY.idFromName('global');
